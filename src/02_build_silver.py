@@ -1,10 +1,16 @@
 
 """
-02_build_silver.py
-------------------
-PHASE 2: Orchestrates the Silver SQL integration layer (Case Part 1).
-Executes each named '-- %%' block in sql/01_silver_core.sql (and next,
-sql/02_silver_clinical.sql) sequentially via SQLAlchemy and verifies row counts.
+    02_build_silver.py
+    ------------------
+    PHASE 2: Orchestrates the Silver SQL integration layer (Case Part 1).
+    Executes each named '-- %%' block in sql/01_silver_core.sql (and next,
+    sql/02_silver_clinical.sql) sequentially via SQLAlchemy and verifies row counts.
+    
+    
+    cells : 2 , 3 : runs : C:\code\case\sql\01_silver_core.sql .   cell-186
+    cells : 4 , 5 : runs : C:\code\case\sql\02_silver_clinical.sql  .  cell-188
+    cell : 1 : common for both above.
+    
 """
 # cell-184
 
@@ -52,3 +58,41 @@ file_path = r"F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Re
 with open(file_path, "w", encoding="utf-8") as f:
     f.write(df_verify_core.to_string(index=False))
 # cell-186
+
+
+#%% Cell 4: Build all 4 Clinical Silver tables (from sql/02_silver_clinical.sql)
+# Each table reads from bronze_* AND upstream silver.* core tables (person_id_map,
+# fact_stay, fact_finance_case, bridge_stay_finance_case), so Cells 1-2 must have
+# already built the core tables in PostgreSQL.
+SQL_CLINICAL_PATH = PROJECT_ROOT / "sql" / "02_silver_clinical.sql"
+
+clinical_blocks = [
+    "build_fact_diagnosis",
+    "build_fact_procedure",
+    "build_fact_vital",
+    "build_fact_lab_result",
+]
+
+for block in clinical_blocks:
+    print(f"Running {block} ...")
+    run_sql_block(engine, SQL_CLINICAL_PATH, block)
+
+print("\nAll 4 clinical Silver tables built successfully.")
+
+#%% Cell 5: Verify Clinical Silver tables (row counts, DQ repairs & stay linkage)
+df_verify_clinical = run_sql_block(engine, SQL_CLINICAL_PATH, "verify_silver_clinical")
+print("\n=== SILVER CLINICAL VERIFICATION ===")
+print(df_verify_clinical.to_string(index=False))
+
+#---- save
+df_verify_clinical.to_pickle(r'F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\df_verify_clinical.pkl')
+
+# txt | notepad
+file_path = r"F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\df_verify_clinical.txt"
+with open(file_path, "w", encoding="utf-8") as f:
+    f.write(df_verify_clinical.to_string(index=False))
+# cell-188
+
+# %%
+
+
