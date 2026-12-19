@@ -35,6 +35,14 @@ DATA_PKG_DIR = Path(
     r"F:\OneDrive\Internet\computer\Datasets\SQL_datasets\AveliosCase_DS_BI_Research\candidate_package"
 )
 
+# Central OneDrive folder for ALL exported visual artifacts (.svg, .pdf, .html)
+# across Phases 3 and 4. Keeping generated figures in OneDrive provides automatic
+# cloud backup while keeping the C:\code\case Git repository clean and lightweight.
+FIG_DIR = Path(
+    r"F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\Figures"
+)
+
+
 # Direct PostgreSQL connection string (conventional format):
 #   dialect+driver://username:password@host:port/database_name
 #   - postgresql+psycopg2 : use PostgreSQL with the psycopg2 Python driver
