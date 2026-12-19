@@ -1,0 +1,251 @@
+
+==============================================================================
+1. PERSON MERGES, CROSS-DB ORPHANS & IDENTIFIERS
+==============================================================================
+
+==============================================================================
+1. PERSON MERGES, CROSS-DB ORPHANS & IDENTIFIERS
+==============================================================================
+
+--- person_merge_consistency (rows=2) ---
+ is_merged  n_persons  in_person_merge_as_source  in_person_merge_as_target
+     False       1988                          0                         56
+      True         56                         56                          0
+
+--- person_chained_merges (rows=0) ---
+(0 rows)
+
+--- person_cross_db_orphans (rows=10) ---
+                      tbl  total_rows  points_to_merged_source  unknown_person_id
+         clinical.allergy         249                        9                  0
+ clinical.condition_entry        7170                      109                  0
+clinical.medication_admin       48527                      531                  0
+clinical.medication_order       10435                      108                  0
+         clinical.surgery        1003                       12                  0
+         finance.coverage        2277                       61                  0
+     finance.finance_case        2904                       52                  0
+           obs.lab_report        5324                       66                  0
+            obs.obs_value      105636                     1119                  0
+            registry.stay        2990                        0                  0
+
+--- person_duplicate_identifiers (rows=1) ---
+ id_type  n_duplicated_values total_person_rows
+       1                    3                 6
+
+--- person_unmerged_name_dob_dups (rows=1) ---
+ n_dup_groups total_persons_in_groups
+            0                    None
+
+==============================================================================
+2. ORGANIZATION HIERARCHY & STAY MOVEMENTS
+==============================================================================
+
+--- org_unit_summary (rows=6) ---
+ unit_type  is_deleted  n_units  has_bed_count
+         1       False        4              0
+         2       False        8              0
+         3       False       20              0
+         3        True        1              0
+         4       False       34             25
+         4        True        1              0
+
+--- org_multi_parent_wards (rows=2) ---
+ unit_type    name  n_parents                 parent_names
+         4 IMC KAH          2 Innere Medizin | Kardiologie
+         4 IMC KNM          2 Innere Medizin | Kardiologie
+
+--- stay_movement_counts (rows=4) ---
+ n_movements  n_depts  n_stays
+           0        0      100
+           1        1     2754
+           2        1      115
+           2        2       21
+
+==============================================================================
+3. STAYS, STATUSES, TIMESTAMPS & CENSORING
+==============================================================================
+
+--- stay_type_status (rows=7) ---
+ stay_type  status  n_stays  has_admitted  has_discharged
+         0       1       69             0               0
+         1       3       17            17               0
+         1       4       82            82              82
+         1       5     2204          2204            2204
+         1       6       31            31               0
+         3       5      375           375             375
+         6       5      212           212             212
+
+--- stay_date_anomalies (rows=1) ---
+ discharged_before_admitted  admitted_after_snapshot  discharged_after_snapshot  closed_stay_missing_discharge  active_stay_has_discharge  discharged_in_last_30d
+                          0                        0                          0                              0                          0                     135
+
+--- stay_mortality_consistency (rows=10) ---
+discharge_reason  is_deceased  n_stays
+             019        False     2130
+             NaN        False      700
+             109        False       67
+             069        False       35
+             049        False       25
+             079         True       18
+             019         True        7
+             NaN         True        4
+             079        False        3
+             049         True        1
+
+--- stay_date_range (rows=1) ---
+            min_adm             max_adm             min_dis             max_dis
+2025-01-01 05:08:00 2026-09-29 22:34:00 2025-01-01 09:08:00 2026-09-30 15:50:00
+
+==============================================================================
+4. FINANCE CASES, BRIDGE GAPS, DRG GROUPINGS & INSURERS
+==============================================================================
+
+--- finance_case_status (rows=5) ---
+ case_kind  status  n_cases
+         1       1       17
+         1       2       82
+         1       3     2192
+         1       4       26
+         3       3      587
+
+--- finance_bridge_coverage (rows=1) ---
+ total_stays  stays_in_bridge  total_finance_cases  cases_in_bridge  cases_with_multiple_stays_fzf  stays_with_multiple_cases  bridge_orphan_stay_ids
+        2990             2800                 2904             2814                             11                         25                       0
+
+--- finance_unlinked_stays (rows=7) ---
+ stay_type  status  n_unlinked_stays
+         0       1                69
+         1       5                61
+         1       6                31
+         3       5                20
+         6       5                 5
+         1       4                 3
+         1       3                 1
+
+--- finance_drg_multiplicity (rows=8) ---
+ case_kind  status  total_drg_rows  current_drg_rows  n_cases
+         1       1               0                 0       17
+         1       2               1                 1       62
+         1       2               2                 1       20
+         1       3               1                 1     1631
+         1       3               2                 1      559
+         1       3               3                 1        2
+         1       4               0                 0       26
+         3       3               0                 0      587
+
+--- finance_drg_sanity (rows=2) ---
+ grouped_year  n_current_drgs  bad_weight  bad_mean_los  bad_los_days min_implied_bfw max_implied_bfw
+         2025            1268           0             0             0         4480.00         4480.00
+         2026            1006           0             0             0         4480.00         4620.00
+
+--- finance_duplicate_insurer_ik (rows=1) ---
+ik_number  n_insurers                                        names
+102233404           2 IKK Küste-Mitte | IKK Küste (bis 31.12.2024)
+
+==============================================================================
+5. CLINICAL DIAGNOSES, HEART FAILURE & SURGERY LATERALITY
+==============================================================================
+
+--- clinical_condition_versioning (rows=5) ---
+ version_status  revision_status  is_deleted  n_rows
+              0                1       False    6076
+              0                0       False     911
+              2                2       False     127
+              0                1        True      54
+              2                2        True       2
+
+--- clinical_hf_i50 (rows=12) ---
+ is_active_entry  certainty     code  n_rows  n_stays  n_raw_persons
+            True          3   I50.13     318      318            299
+            True          3 I50.13 G       5        5              5
+            True          3   I50.14     127      127            120
+            True          3 I50.14 G       5        5              5
+            True          3    I5013      12       12             12
+            True          3    I5014       9        9              9
+           False          2   I50.13      39       39             39
+           False          2 I50.13 G       3        3              3
+           False          2   I50.14      22       22             22
+           False          2    I5013       5        5              5
+           False          3   I50.13       5        5              5
+           False          3   I50.14       1        1              1
+
+--- finance_hf_i50 (rows=4) ---
+diag_type certainty icd_code  n_rows  n_cases
+       HD         G   I50.13     198      198
+       HD         G   I50.14      71       71
+       ND         G   I50.13     139      139
+       ND         G   I50.14      68       68
+
+--- clinical_surgery_laterality_swap (rows=4) ---
+ surgery_lat_1l_2r  coded_proc_lat_1r_2l  n_linked
+               NaN                   NaN       465
+               1.0                   2.0       216
+               2.0                   1.0       213
+               3.0                   3.0        21
+
+--- clinical_surgery_status (rows=3) ---
+ status  start_documented  n_surgeries  end_before_start
+      2              True          920                 0
+      3             False           82                 0
+      4              True            1                 0
+
+==============================================================================
+6. OBSERVATION DB: LABS & VITALS
+==============================================================================
+
+--- obs_all_analytes (rows=22) ---
+short_key                name loinc_code            sending_lab unit_text  n_total  n_final_active  n_numeric  n_text min_num    max_num sample_text_vals
+      CRP C-reaktives Protein     1988-5 Zentrallabor Nordstadt      mg/l     3350            3347       1935    1415   2.216    243.493               <5
+      CRP                 CRP        NaN        MVZ Labor Hafen     mg/dl     1149            1142       1149       0   0.006     27.058              NaN
+      GLU             Glukose     2345-7        MVZ Labor Hafen     mg/dl     1144            1142       1144       0    9.58    230.307              NaN
+      GLU             Glukose     2345-7 Zentrallabor Nordstadt     mg/dl     3358            3347       3358       0  11.422   1543.933              NaN
+       HB          Hämoglobin      718-7        MVZ Labor Hafen      g/dl     1298            1295       1298       0   8.342    113.025              NaN
+       HB          Hämoglobin      718-7 Zentrallabor Nordstadt      g/dl     3718            3704       3718       0   1.065    159.809              NaN
+    HBA1C               HbA1c     4548-4        MVZ Labor Hafen         %       97              97         97       0   4.759     10.631              NaN
+    HBA1C               HbA1c     4548-4 Zentrallabor Nordstadt         %      292             292        292       0   4.579     10.537              NaN
+        K              Kalium     2823-3        MVZ Labor Hafen    mmol/l     1143            1142       1143       0   2.793      5.913              NaN
+        K              Kalium     2823-3 Zentrallabor Nordstadt    mmol/l     3355            3347       3355       0   0.379     43.068              NaN
+     KREA           Kreatinin     2160-0 Zentrallabor Nordstadt     mg/dl     3358            3347       3358       0   0.086     20.922              NaN
+     KREA  Kreatinin (enzym.)        NaN        MVZ Labor Hafen    µmol/l     1143            1142       1143       0  27.369     228.22              NaN
+     LEUK          Leukozyten     6690-2        MVZ Labor Hafen       /nl     1300            1295       1300       0   0.383     69.355              NaN
+     LEUK          Leukozyten     6690-2 Zentrallabor Nordstadt       /nl     3712            3704       3712       0   0.552     98.398              NaN
+       NA             Natrium     2951-2        MVZ Labor Hafen    mmol/l     1148            1142       1148       0  13.855   1387.131              NaN
+       NA             Natrium     2951-2 Zentrallabor Nordstadt    mmol/l     3358            3347       3358       0  13.642   1438.128              NaN
+   PROBNP          NT-pro BNP        NaN        MVZ Labor Hafen     pg/ml      405             404        405       0  11.466   25985.23              NaN
+    NTBNP           NT-proBNP    33762-6 Zentrallabor Nordstadt     pg/ml     1380            1379       1376       4  13.263 162546.789           >35000
+     THRO        Thrombozyten      777-3        MVZ Labor Hafen       /nl     1300            1295       1300       0  24.267   2841.295              NaN
+     THRO        Thrombozyten      777-3 Zentrallabor Nordstadt       /nl     3715            3704       3715       0  22.384   3215.215              NaN
+    TNTHS       Troponin T hs    67151-1        MVZ Labor Hafen      ng/l      405             404        405       0   2.162    646.886              NaN
+    TNTHS       Troponin T hs    67151-1 Zentrallabor Nordstadt      ng/l     1384            1379       1384       0   0.668   1381.003              NaN
+
+--- obs_lab_report_linkage (rows=3) ---
+ status  n_reports  missing_fc_id  orphan_fc_id
+      1          4              0             0
+      2       5299              0             0
+      3         21              0             0
+
+--- obs_lab_result_flags (rows=3) ---
+ status  superseded  n_results
+      1       False         27
+      2       False      41397
+      2        True         88
+
+--- obs_lab_timezone_check (rows=2) ---
+           sending_lab  n_reports avg_diff_min_tz_fixed  received_before_collected_tz_fixed  received_before_collected_if_naive_utc
+Zentrallabor Nordstadt       3926                 106.0                                   0                                    1730
+       MVZ Labor Hafen       1377                 104.0                                   0                                     619
+
+--- obs_all_vitals (rows=12) ---
+               name   loinc_code  value_type default_unit  n_total  n_active  n_editable  n_disabled  min_val  max_val
+       Atemfrequenz       9279-1           1         /min     7969      7928           0          41      6.0     28.0
+          Blutdruck      85354-9           0          NaN    14440     14440           0           0      NaN      NaN
+        Diastolisch       8462-4           1         mmHg    14506     14440           0          66     33.0    135.0
+ Glasgow Coma Scale          NaN           1          NaN      192       192           0           0     11.0     15.0
+      Körpergewicht      29463-7           3           kg     3280      3267           0          13     25.6  86241.9
+        Körpergröße       8302-2           1           cm     1376      1373           0           3    141.0    195.0
+               Puls       8867-4           1         /min    14513     14440           3          70      0.0    138.0
+     Sauerstoffgabe          NaN           2          NaN     2125      2125           0           0      NaN      NaN
+Sauerstoffsättigung      59408-5           1            %    14498     14440           0          58     80.0    100.0
+      Schmerz (NRS) VEIOS-NRS-01           1          NaN     3745      3728           0          17      0.0     10.0
+         Systolisch       8480-6           1         mmHg    14497     14440           0          57     56.0    219.0
+         Temperatur       8310-5           3           °C    14495     14440           0          55      3.6     40.1
