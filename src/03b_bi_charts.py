@@ -405,7 +405,7 @@ def _save_mpl_vector_figures(df_valid: pd.DataFrame) -> None:
     plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial", "Segoe UI"]
 
     # ------------------------------------------------------------------
-    # FIGURE 1: Hospital Benchmark (CMI vs. VWD-Index + Actual vs. mVWD)
+    #---- FIGURE 1: Hospital Benchmark (CMI vs. VWD-Index + Actual vs. mVWD)
     # ------------------------------------------------------------------
     hosp = aggregate_by(df_valid, ["clinic_name", "clinic_short_name"]).sort_values(
         "n_cases", ascending=False
@@ -476,12 +476,13 @@ def _save_mpl_vector_figures(df_valid: pd.DataFrame) -> None:
     fig.tight_layout(rect=[0, 0, 1, 0.93])
     for ext in ("svg", "pdf"):
         out_path = FIG_DIR / f"bi_01_hospital_benchmark.{ext}"
-        fig.savefig(out_path, format=ext, bbox_inches="tight")
+        # pad_inches=0.25 adds breathing room so axis labels/titles never touch the PDF/SVG border
+        fig.savefig(out_path, format=ext, bbox_inches="tight", pad_inches=0.25)
         print(f"  Exported Matplotlib vector figure: {out_path}")
     plt.close(fig)
 
     # ------------------------------------------------------------------
-    # FIGURE 2: Monthly Trend (Fallzahl + Billing % & CMI / VWD-Index)
+    #---- FIGURE 2: Monthly Trend (Fallzahl + Billing % & CMI / VWD-Index)
     # ------------------------------------------------------------------
     monthly = aggregate_by(df_valid, ["discharge_ym"]).sort_values("discharge_ym")
     months = monthly["discharge_ym"].astype(str).tolist()
@@ -513,7 +514,13 @@ def _save_mpl_vector_figures(df_valid: pd.DataFrame) -> None:
     # Combine bar and line handles into one clean legend on the top panel
     handles = [b1, l1[0]]
     labels = [h.get_label() for h in handles]
-    ax_top.legend(handles, labels, frameon=False, loc="lower left")
+    # Semi-opaque white box keeps legend text crisp on top of the blue bars
+    ax_top.legend(
+        handles, labels,
+        frameon=True, facecolor="white", framealpha=0.9, edgecolor="none",
+        loc="lower left",
+    )
+
 
     # Bottom panel: CMI and Verweildauer-Index trend lines against 1.00 DRG benchmark
     ax_bot.plot(xm, monthly["cmi"], color="#1B4F72", marker="o", linewidth=2.2, label="CMI")
@@ -535,12 +542,13 @@ def _save_mpl_vector_figures(df_valid: pd.DataFrame) -> None:
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     for ext in ("svg", "pdf"):
         out_path = FIG_DIR / f"bi_02_monthly_trend.{ext}"
-        fig.savefig(out_path, format=ext, bbox_inches="tight")
+        # Prevents the right-hand "Billed (%)" y-axis label from clipping at the right margin
+        fig.savefig(out_path, format=ext, bbox_inches="tight", pad_inches=0.25)
         print(f"  Exported Matplotlib vector figure: {out_path}")
     plt.close(fig)
 
     # ------------------------------------------------------------------
-    # FIGURE 3: Specialty Benchmark (Verweildauer-Index by Dept x Hospital)
+    #---- FIGURE 3: Specialty Benchmark (Verweildauer-Index by Dept x Hospital)
     # ------------------------------------------------------------------
     dept = aggregate_by(df_valid, ["clinic_short_name", "department_name"]).copy()
     dept["label"] = dept["department_name"].astype(str) + " (" + dept["clinic_short_name"].astype(str) + ")"
@@ -565,10 +573,12 @@ def _save_mpl_vector_figures(df_valid: pd.DataFrame) -> None:
 
     # Annotate exact VWD-Index, case volume, and CMI to the right of every bar
     for idx, r in dept.iterrows():
+        # zorder=5 + white bbox places the numbers cleanly above the dashed 1.00 benchmark line
         ax.text(
             r["los_index"] + 0.015, idx,
             f"{r['los_index']:.2f}  (n={int(r['n_cases'])}, CMI={r['cmi']:.2f})",
-            va="center", ha="left", fontsize=8.2, color="#1F2937",
+            va="center", ha="left", fontsize=8.2, color="#1F2937", zorder=5,
+            bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1.0),
         )
 
     ax.set_yticks(y)
@@ -585,7 +595,8 @@ def _save_mpl_vector_figures(df_valid: pd.DataFrame) -> None:
     fig.tight_layout()
     for ext in ("svg", "pdf"):
         out_path = FIG_DIR / f"bi_03_department_los_index.{ext}"
-        fig.savefig(out_path, format=ext, bbox_inches="tight")
+        # Gives long German department names ("Frauenheilkunde und Geburtshilfe") clean left margin
+        fig.savefig(out_path, format=ext, bbox_inches="tight", pad_inches=0.25)
         print(f"  Exported Matplotlib vector figure: {out_path}")
     plt.close(fig)
 
@@ -669,3 +680,20 @@ if __name__ == "__main__":
     df_bi, src = load_monthly_bi_data(prefer_db=True)
     print(f"Loaded {len(df_bi)} monthly rows from: {src}")
     export_static_bi_artifacts(df_bi)
+
+# %% out
+
+'''
+    Reloaded modules: db_utils
+    Loaded 418 monthly rows from: PostgreSQL (gold.v_monthly_bi_kpis)
+    Exported 1-click offline interactive BI report: F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\Figures\bi_monthly_report.html
+      Exported Matplotlib vector figure: F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\Figures\bi_01_hospital_benchmark.svg
+      Exported Matplotlib vector figure: F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\Figures\bi_01_hospital_benchmark.pdf
+      Exported Matplotlib vector figure: F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\Figures\bi_02_monthly_trend.svg
+      Exported Matplotlib vector figure: F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\Figures\bi_02_monthly_trend.pdf
+      Exported Matplotlib vector figure: F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\Figures\bi_03_department_los_index.svg
+      Exported Matplotlib vector figure: F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\Figures\bi_03_department_los_index.pdf
+'''
+
+# %%'
+

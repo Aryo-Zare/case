@@ -5,6 +5,11 @@
     
     HOW TO RUN (from Anaconda Prompt / Windows Terminal inside C:\code\case):
         streamlit run app/bi_monthly_report.py
+        it automatically opens i the default browser ( Edge ).
+        hwoever, since Edge has dark-background settings, to run it in Firefox, after running the conda command :
+            paste this in the Firefox address bar :
+                http://localhost:8501/
+            top-right : select : light theme.
     
     ARCHITECTURE:
       PostgreSQL `gold.v_monthly_bi_kpis` (or CSV fallback)
