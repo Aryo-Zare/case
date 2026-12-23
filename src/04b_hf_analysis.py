@@ -548,10 +548,12 @@ REPORT_PATH.write_text("\n".join(report_sections), encoding="utf-8")
 print(f"\nSaved full Heart Failure statistical report to: {REPORT_PATH}")
 
 
-#%% Cell 8: Export 3 Publication-Grade Matplotlib Vector Figures (.svg & .pdf -> OneDrive)
+#%% Cell 8: Export 4 Polished Publication-Grade Matplotlib Vector Figures (.svg & .pdf -> OneDrive)
 # Pure native Matplotlib vector rendering (zero Kaleido/Chrome subprocesses).
-plt.rcParams["svg.fonttype"] = "none"
-plt.rcParams["pdf.fonttype"] = 42
+from matplotlib.ticker import FixedLocator, NullFormatter, NullLocator
+
+plt.rcParams["svg.fonttype"] = "none"   # Keep editable text fonts inside .svg
+plt.rcParams["pdf.fonttype"] = 42       # Embed TrueType fonts inside .pdf
 plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial", "Segoe UI"]
 
 NAVY = "#1B4F72"
@@ -561,81 +563,164 @@ RED = "#B03A2E"
 SLATE = "#5D6D7E"
 Q_COLORS = ["#5DADE2", "#2E86C1", "#1B4F72", "#922B21"]
 
-# ----------------------------------------------------------------------
-#---- FIGURE 1: Length of Stay by Admission NT-proBNP (Quartile Boxplot + Log Scatter)
-# ----------------------------------------------------------------------
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.4), dpi=150)
-fig.suptitle(
-    "Length of Stay Increases Strongly with Admission NT-proBNP (n = 479 HF Stays)",
-    fontsize=13, fontweight="bold", y=0.98,
-)
-
-# Panel A: Boxplot + jittered individual observations per quartile
-rng = np.random.default_rng(42)  # Fixed seed for 100% reproducible horizontal jitter
-box_data = [df_ana.loc[df_ana["bnp_quartile"] == q, "los_days_exact"].values for q in QUARTILE_LABELS]
-bp = ax1.boxplot(
-    box_data,
-    positions=np.arange(1, 5),
-    widths=0.48,
-    patch_artist=True,
-    showfliers=False,
-    medianprops=dict(color="white", linewidth=2.0),
-    whiskerprops=dict(color="#444444", linewidth=1.1),
-    capprops=dict(color="#444444", linewidth=1.1),
-)
-for patch, col in zip(bp["boxes"], Q_COLORS):
-    patch.set_facecolor(col)
-    patch.set_alpha(0.82)
-    patch.set_edgecolor("#2C3E50")
-
-for idx, vals in enumerate(box_data, start=1):
-    jitter = rng.normal(0, 0.065, size=len(vals))
-    ax1.scatter(np.full(len(vals), idx) + jitter, vals, s=11, color="#2C3E50", alpha=0.22, edgecolors="none", zorder=2)
-    med = np.median(vals)
-    ax1.text(
-        idx, np.percentile(vals, 75) + 0.6, f"Med {med:.1f}d",
-        ha="center", va="bottom", fontsize=8.3, fontweight="bold", color="#1F2937",
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.82, pad=1.0),
-    )
-
+# Clean x-axis quartile tick labels reused across Figures 1 & 2
 q_tick_labels = [
     f"{QUARTILE_LABELS[i]}\n({bnp_edges[i]:,.0f}–{bnp_edges[i+1]:,.0f})"
     for i in range(4)
 ]
+
+
+def fmt_p_label(p: float) -> str:
+    """Format a complete p-value string cleanly ('p < 0.001' or 'p = 0.009', never 'p = <0.001')."""
+    if pd.isna(p):
+        return "p = NA"
+    if p < 0.001:
+        return "p < 0.001"
+    return f"p = {p:.3f}"
+
+
+def compute_roc_curve(y_true: np.ndarray, y_score: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
+    """
+    Compute exact empirical ROC coordinates (fpr, tpr, thresholds, auc) in pure NumPy
+    with zero scikit-learn dependency, handling tied scores properly.
+    """
+    y_t = np.asarray(y_true, dtype=int)
+    y_s = np.asarray(y_score, dtype=float)
+    valid = ~np.isnan(y_s)
+    y_t, y_s = y_t[valid], y_s[valid]
+
+    # Sort descending by predicted risk / biomarker value
+    order = np.argsort(-y_s, kind="mergesort")
+    y_t, y_s = y_t[order], y_s[order]
+
+    # Evaluate cumulative TP/FP only at the last index of each distinct score value
+    distinct_idx = np.where(np.diff(y_s))[0]
+    thresh_idx = np.r_[distinct_idx, y_t.size - 1]
+    tps = np.cumsum(y_t)[thresh_idx]
+    fps = (1 + thresh_idx) - tps
+
+    # Prepend origin (0, 0) for a complete curve from (0,0) to (1,1)
+    tps = np.r_[0, tps]
+    fps = np.r_[0, fps]
+    thresholds = np.r_[np.inf, y_s[thresh_idx]]
+
+    tpr = tps / tps[-1]
+    fpr = fps / fps[-1]
+    # Compatible with both NumPy 2.x (trapezoid) and NumPy 1.x (trapz)
+    auc = float(np.trapezoid(tpr, fpr)) if hasattr(np, "trapezoid") else float(np.trapz(tpr, fpr))
+    return fpr, tpr, thresholds, auc
+
+
+# ----------------------------------------------------------------------
+#---- FIGURE 1: Length of Stay by Admission NT-proBNP (Aligned Y-Scale + Header Medians)
+# ----------------------------------------------------------------------
+Y_CAP_LOS = 50.0   # Prevents 1-2 extreme stays (>50d) from squashing all 4 boxes
+Y_LIM_LOS = 58.5   # Extra headroom for the aligned median badge row at top
+
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.8, 5.6), dpi=150)
+fig.suptitle(
+    f"Length of Stay Increases Strongly with Admission NT-proBNP (n = {len(df_ana)} HF Stays)",
+    fontsize=13, fontweight="bold", y=0.98,
+)
+
+# Panel A: Boxplot + jittered individual observations per quartile
+rng = np.random.default_rng(42)  # Fixed seed for reproducible horizontal jitter
+box_data = [df_ana.loc[df_ana["bnp_quartile"] == q, "los_days_exact"].values for q in QUARTILE_LABELS]
+bp = ax1.boxplot(
+    box_data,
+    positions=np.arange(1, 5),
+    widths=0.46,
+    patch_artist=True,
+    showfliers=False,
+    medianprops=dict(color="white", linewidth=2.2),
+    whiskerprops=dict(color="#444444", linewidth=1.1),
+    capprops=dict(color="#444444", linewidth=1.1),
+    zorder=3,
+)
+for patch, col in zip(bp["boxes"], Q_COLORS):
+    patch.set_facecolor(col)
+    patch.set_alpha(0.84)
+    patch.set_edgecolor("#2C3E50")
+
+for idx, vals in enumerate(box_data, start=1):
+    # Plot in-range observations with subtle horizontal jitter
+    in_range = vals[vals <= Y_CAP_LOS]
+    above = vals[vals > Y_CAP_LOS]
+    jitter = rng.normal(0, 0.065, size=len(in_range))
+    ax1.scatter(
+        np.full(len(in_range), idx) + jitter, in_range,
+        s=12, color="#2C3E50", alpha=0.24, edgecolors="none", zorder=2,
+    )
+    # Flag any extreme off-scale stays cleanly at y = Y_CAP_LOS instead of stretching the axis
+    if len(above) > 0:
+        above_str = ", ".join(f"{v:.0f}d" for v in np.sort(above))
+        ax1.annotate(
+            f"↑ {len(above)} stay(s) >50d ({above_str})",
+            xy=(idx, Y_CAP_LOS - 0.5),
+            xytext=(idx - 0.15, Y_CAP_LOS - 0.5),
+            ha="right", va="center", fontsize=7.8, fontweight="bold", color=RED,
+            bbox=dict(facecolor="#FDEDEC", edgecolor=RED, linewidth=0.6, pad=2.0),
+            zorder=6,
+        )
+
+    # Place median summary badges in a clean aligned top row (zero overlap with dots/whiskers)
+    med = np.median(vals)
+    ax1.text(
+        idx, Y_LIM_LOS - 3.0, f"Med {med:.1f}d",
+        ha="center", va="center", fontsize=8.6, fontweight="bold", color="#1F2937",
+        bbox=dict(facecolor="#F4F6F7", edgecolor="#BDC3C7", linewidth=0.7, boxstyle="round,pad=0.25"),
+        zorder=6,
+    )
+
 ax1.set_xticks(np.arange(1, 5))
-ax1.set_xticklabels(q_tick_labels, fontsize=8.3)
+ax1.set_xticklabels(q_tick_labels, fontsize=8.4)
+ax1.set_ylim(0, Y_LIM_LOS)
 ax1.set_ylabel("Hospital Length of Stay (Days)")
-ax1.set_title(f"LOS Distribution by NT-proBNP Quartile (Kruskal-Wallis p {fmt_p(kw_los_p)})", fontsize=10.2)
+ax1.set_title(f"LOS Distribution by NT-proBNP Quartile (Kruskal-Wallis {fmt_p_label(kw_los_p)})", fontsize=10.2)
 ax1.grid(True, axis="y", linestyle=":", alpha=0.5)
 ax1.spines[["top", "right"]].set_visible(False)
 
-# Panel B: Continuous log-scale scatter + log-linear fitted trend (highlights >35,000 ceilings)
+# Panel B: Continuous log-scale scatter + log-linear fitted trend (matching y-axis scale)
 is_cens = df_ana["adm_ntprobnp_is_censored"].values
+in_range_mask = df_ana["los_days_exact"].values <= Y_CAP_LOS
+
 ax2.scatter(
-    df_ana.loc[~is_cens, "adm_ntprobnp_pg_ml"],
-    df_ana.loc[~is_cens, "los_days_exact"],
-    s=20, color=NAVY, alpha=0.45, edgecolors="none", label="Measured NT-proBNP", zorder=3,
+    df_ana.loc[(~is_cens) & in_range_mask, "adm_ntprobnp_pg_ml"],
+    df_ana.loc[(~is_cens) & in_range_mask, "los_days_exact"],
+    s=20, color=NAVY, alpha=0.42, edgecolors="none", label="Measured NT-proBNP", zorder=3,
 )
-if is_cens.any():
+if (is_cens & in_range_mask).any():
     ax2.scatter(
-        df_ana.loc[is_cens, "adm_ntprobnp_pg_ml"],
-        df_ana.loc[is_cens, "los_days_exact"],
-        s=55, marker="^", color=RED, edgecolors="white", linewidth=0.7,
+        df_ana.loc[is_cens & in_range_mask, "adm_ntprobnp_pg_ml"],
+        df_ana.loc[is_cens & in_range_mask, "los_days_exact"],
+        s=58, marker="^", color=RED, edgecolors="white", linewidth=0.7,
         label=f"Assay ceiling >35,000 (n={int(is_cens.sum())})", zorder=5,
     )
 
-# Overlay unadjusted log-linear fit (y = exp(a + b * log2(x))) for visual clarity
+# Fit unadjusted log-linear trend on ALL 479 stays (including >50d outliers)
 x_grid = np.geomspace(df_ana["adm_ntprobnp_pg_ml"].min(), df_ana["adm_ntprobnp_pg_ml"].max(), 200)
 unadj_los = sm.OLS(df_ana["log_los_days"], sm.add_constant(df_ana["log2_adm_ntprobnp"])).fit()
 y_pred = np.exp(unadj_los.params["const"] + unadj_los.params["log2_adm_ntprobnp"] * np.log2(x_grid))
-ax2.plot(x_grid, y_pred, color=RED, linewidth=2.3, label=f"Log-linear trend (Spearman ρ={rho_los:.2f})", zorder=4)
+ax2.plot(x_grid, y_pred, color=RED, linewidth=2.3, label=f"Log-linear fit (all n={len(df_ana)}, ρ={rho_los:.2f})", zorder=4)
+
+# Note off-scale points in Panel B too so both panels share an identical 0–58.5 day y-scale
+n_above_all = int((~in_range_mask).sum())
+if n_above_all > 0:
+    max_los_val = float(df_ana["los_days_exact"].max())
+    ax2.text(
+        0.98, 0.96, f"Note: {n_above_all} stays >50d (max {max_los_val:.1f}d)\nincluded in model fit, omitted above axis cap",
+        transform=ax2.transAxes, ha="right", va="top", fontsize=7.6, color="#555555",
+        bbox=dict(facecolor="white", edgecolor="#D5D8DC", alpha=0.9, pad=2.5),
+    )
 
 ax2.set_xscale("log")
 ax2.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{int(x):,}" if x >= 1 else f"{x:g}"))
+ax2.xaxis.set_minor_formatter(NullFormatter())
+ax2.set_ylim(0, Y_LIM_LOS)
 ax2.set_xlabel("Admission NT-proBNP (pg/mL, log scale)")
 ax2.set_ylabel("Hospital Length of Stay (Days)")
-ax2.set_title(f"Continuous Relationship (Spearman ρ = {rho_los:.3f}, p {fmt_p(p_rho_los)})", fontsize=10.2)
-ax2.legend(frameon=True, facecolor="white", framealpha=0.9, edgecolor="none", loc="upper left", fontsize=8.5)
+ax2.set_title(f"Continuous Relationship (Spearman ρ = {rho_los:.3f}, {fmt_p_label(p_rho_los)})", fontsize=10.2)
+ax2.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="#D5D8DC", loc="upper left", fontsize=8.3)
 ax2.grid(True, linestyle=":", alpha=0.5)
 ax2.spines[["top", "right"]].set_visible(False)
 
@@ -643,78 +728,113 @@ fig.tight_layout(rect=[0, 0, 1, 0.93])
 for ext in ("svg", "pdf"):
     out_p = FIG_DIR / f"hf_01_los_by_ntprobnp.{ext}"
     fig.savefig(out_p, format=ext, bbox_inches="tight", pad_inches=0.25)
-    print(f"Exported vector figure: {out_p}")
+    print(f"Exported polished vector figure: {out_p}")
 plt.close(fig)
 
+
 # ----------------------------------------------------------------------
-#---- FIGURE 2: 30-Day Readmission Rate by Quartile + Serial NT-proBNP Trajectory
+#---- FIGURE 2: 30-Day Readmission Rate by Quartile + Unobscured Serial Trajectory
 # ----------------------------------------------------------------------
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.4), dpi=150)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 5.5), dpi=150)
 fig.suptitle(
     f"30-Day All-Cause Readmission Risk & In-Hospital NT-proBNP Trajectory (n = {len(df_readm)} Eligible Stays)",
     fontsize=13, fontweight="bold", y=0.98,
 )
 
-# Panel A: 30-day readmission % per quartile with 95% Wilson error bars
+# Panel A: 30-day readmission % per quartile with 95% Wilson CIs
 xq = np.arange(len(QUARTILE_LABELS))
 rates = df_readm_by_q["rate_pct"].values
 yerr_low = rates - df_readm_by_q["ci_low_pct"].values
 yerr_high = df_readm_by_q["ci_high_pct"].values - rates
+overall_rate = 100.0 * df_readm["readm_30d_y"].mean()
 
-bars = ax1.bar(xq, rates, width=0.58, color=Q_COLORS, alpha=0.88, edgecolor="#2C3E50", linewidth=0.7, zorder=3)
+# Draw overall reference line BEHIND bars & labels (zorder=1)
+ax1.axhline(overall_rate, linestyle="--", color="#666666", linewidth=1.2, zorder=1)
+# Place Overall callout cleanly to the right of the Q4 bar (never overlapping dark red Q4)
+ax1.text(
+    3.42, overall_rate, f"Overall\n({overall_rate:.1f}%)",
+    ha="left", va="center", fontsize=8.0, fontweight="bold", color="#444444",
+    bbox=dict(facecolor="white", edgecolor="#CCCCCC", linewidth=0.6, pad=2.0),
+    zorder=5,
+)
+
+ax1.bar(xq, rates, width=0.56, color=Q_COLORS, alpha=0.88, edgecolor="#2C3E50", linewidth=0.7, zorder=3)
 ax1.errorbar(
     xq, rates, yerr=[yerr_low, yerr_high],
     fmt="none", ecolor="#1F2937", elinewidth=1.4, capsize=4, zorder=4,
 )
+
 for i, r in df_readm_by_q.iterrows():
+    # If the top of the error bar sits just below the 9.7% dashed line (Q1/Q2), lift the
+    # text slightly above the dashed line so the line NEVER cuts through the numbers.
+    y_text = r["ci_high_pct"] + 0.9
+    if abs(y_text - overall_rate) < 2.2:
+        y_text = overall_rate + 1.3
     ax1.text(
-        i, r["ci_high_pct"] + 0.9,
+        i, y_text,
         f"{r['rate_pct']:.1f}%\n({int(r['n_readmitted'])}/{int(r['n_eligible'])})",
-        ha="center", va="bottom", fontsize=8.3, fontweight="bold", color="#1F2937",
+        ha="center", va="bottom", fontsize=8.4, fontweight="bold", color="#1F2937",
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.88, pad=1.0),
+        zorder=6,
     )
 
-overall_rate = 100.0 * df_readm["readm_30d_y"].mean()
-ax1.axhline(overall_rate, linestyle="--", color="#555555", linewidth=1.1, zorder=2)
-ax1.text(3.42, overall_rate + 0.4, f"Overall ({overall_rate:.1f}%)", ha="right", va="bottom", fontsize=8.0, color="#555555")
-
 ax1.set_xticks(xq)
-ax1.set_xticklabels(q_tick_labels, fontsize=8.3)
+ax1.set_xticklabels(q_tick_labels, fontsize=8.4)
+ax1.set_xlim(-0.55, 3.98)  # Room on right for the Overall (9.7%) badge
 ax1.set_ylabel("30-Day All-Cause Readmission Rate (%)")
-ax1.set_ylim(0, max(22.0, df_readm_by_q["ci_high_pct"].max() * 1.25))
-ax1.set_title(f"Readmission by Admission NT-proBNP Quartile (χ² p = {fmt_p(p_chi2_readm)})", fontsize=10.2)
+ax1.set_ylim(0, max(34.5, df_readm_by_q["ci_high_pct"].max() * 1.24))
+ax1.set_title(f"Readmission by Admission NT-proBNP Quartile (χ² {fmt_p_label(p_chi2_readm)})", fontsize=10.2)
 ax1.grid(True, axis="y", linestyle=":", alpha=0.5)
 ax1.spines[["top", "right"]].set_visible(False)
 
-# Panel B: Serial in-hospital NT-proBNP % change comparing Readmitted vs. Not Readmitted
-serial_groups = [chg_no.values, chg_yes.values]
-bp2 = ax2.boxplot(
-    serial_groups,
-    positions=[1, 2],
-    widths=0.42,
-    patch_artist=True,
-    showfliers=False,
-    medianprops=dict(color="white", linewidth=2.0),
-)
-for patch, col in zip(bp2["boxes"], [TEAL, RED]):
-    patch.set_facecolor(col)
-    patch.set_alpha(0.82)
-    patch.set_edgecolor("#2C3E50")
+# Panel B: Unobscured Strip Plot of Serial In-Hospital NT-proBNP Change
+# WHY NO BOXPLOT HERE: IQR is only 0.1 percentage points (-57.8% to -57.7%), so a
+# boxplot collapses into a flat bar that slices right across the scatter dots.
+# Instead we spread points across a wide uniform horizontal strip (keeping exact y-values)
+# and place the median diamond cleanly OFFSET to the right of each dot cloud.
+serial_groups = [(chg_no.values, TEAL), (chg_yes.values, RED)]
 
-for pos_i, vals in enumerate(serial_groups, start=1):
-    jitter = rng.normal(0, 0.06, size=len(vals))
-    ax2.scatter(np.full(len(vals), pos_i) + jitter, vals, s=14, color="#2C3E50", alpha=0.25, edgecolors="none", zorder=2)
-    med = np.median(vals)
-    ax2.text(
-        pos_i, np.percentile(vals, 75) + 4.0, f"Med {med:+.1f}%",
-        ha="center", va="bottom", fontsize=8.8, fontweight="bold", color="#1F2937",
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1.2),
+for pos_i, (vals, col) in enumerate(serial_groups, start=1):
+    # Uniform horizontal jitter spreads dots evenly across ±0.17 so individual stays stay visible
+    x_jitter = rng.uniform(-0.17, 0.17, size=len(vals))
+    ax2.scatter(
+        np.full(len(vals), pos_i) + x_jitter, vals,
+        s=26, color=col, alpha=0.45, edgecolors="white", linewidth=0.45, zorder=3,
     )
 
+    # Offset median diamond marker + short leader tick cleanly BESIDE the dot cloud (zero overlap!)
+    med = float(np.median(vals))
+    x_med = pos_i + 0.25
+    ax2.plot([pos_i + 0.19, x_med], [med, med], color="#1F2937", linewidth=1.2, zorder=4)
+    ax2.scatter(
+        [x_med], [med],
+        marker="D", s=46, color=col, edgecolors="#1F2937", linewidth=1.0, zorder=5,
+        label="Group median" if pos_i == 1 else None,
+    )
+    # Place bold median label in the wide open band between -35% and -57.8%
+    ax2.text(
+        pos_i, -47.5, f"Med {med:+.1f}%\n(IQR {np.percentile(vals, 25):.1f} to {np.percentile(vals, 75):.1f}%)",
+        ha="center", va="center", fontsize=8.1, fontweight="bold", color="#1F2937",
+        bbox=dict(facecolor="white", edgecolor="#D5D8DC", alpha=0.92, boxstyle="round,pad=0.25"),
+        zorder=6,
+    )
+
+# Subtle callout explaining the two discrete synthetic data bands (-35.0% and -57.8%)
+ax2.text(
+    1.5, -18.5,
+    "Discrete synthetic-data bands:\n• −35.0% (1 follow-up draw: ×0.65)\n• −57.8% (2 follow-up draws: ×0.65²)",
+    ha="center", va="center", fontsize=8.0, color="#4B5563",
+    bbox=dict(facecolor="#F8F9F9", edgecolor="#D5D8DC", boxstyle="round,pad=0.35"),
+    zorder=5,
+)
+
 ax2.axhline(0, linestyle="--", color="#555555", linewidth=1.1, zorder=2)
+ax2.set_xlim(0.55, 2.55)
+ax2.set_ylim(-63, 4)
 ax2.set_xticks([1, 2])
 ax2.set_xticklabels([f"Not Readmitted\n(n={len(chg_no)})", f"Readmitted ≤30d\n(n={len(chg_yes)})"], fontsize=9.2)
 ax2.set_ylabel("In-Hospital NT-proBNP Change (%, Adm → Last)")
-ax2.set_title(f"In-Hospital Decongestion Trajectory (Mann-Whitney p = {fmt_p(p_mwu_chg)})", fontsize=10.2)
+ax2.set_title(f"In-Hospital Decongestion Trajectory (Mann-Whitney {fmt_p_label(p_mwu_chg)})", fontsize=10.2)
 ax2.grid(True, axis="y", linestyle=":", alpha=0.5)
 ax2.spines[["top", "right"]].set_visible(False)
 
@@ -722,11 +842,12 @@ fig.tight_layout(rect=[0, 0, 1, 0.93])
 for ext in ("svg", "pdf"):
     out_p = FIG_DIR / f"hf_02_readmission_and_trajectory.{ext}"
     fig.savefig(out_p, format=ext, bbox_inches="tight", pad_inches=0.25)
-    print(f"Exported vector figure: {out_p}")
+    print(f"Exported polished vector figure: {out_p}")
 plt.close(fig)
 
+
 # ----------------------------------------------------------------------
-#---- FIGURE 3: Multivariable Forest Plot (Adjusted LOS Effect & Adjusted Readmission OR)
+#---- FIGURE 3: Multivariable Forest Plot (Clean Octave Log Ticks + Rotated Labels)
 # ----------------------------------------------------------------------
 PRETTY_LABELS = {
     "log2_adm_ntprobnp": "Admission NT-proBNP\n(per 2× doubling)",
@@ -740,13 +861,13 @@ PRETTY_LABELS = {
 
 los_plot_df = df_los_coef[df_los_coef["term"].isin(LOS_PREDICTORS)].copy()
 los_plot_df["label"] = los_plot_df["term"].map(PRETTY_LABELS)
-los_plot_df = los_plot_df.iloc[::-1].reset_index(drop=True)  # Top predictor at top of chart
+los_plot_df = los_plot_df.iloc[::-1].reset_index(drop=True)
 
 rdm_plot_df = df_readm_coef[df_readm_coef["term"].isin(READM_PREDICTORS)].copy()
 rdm_plot_df["label"] = rdm_plot_df["term"].map(PRETTY_LABELS)
 rdm_plot_df = rdm_plot_df.iloc[::-1].reset_index(drop=True)
 
-fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.5, 5.6), dpi=150)
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15.2, 5.8), dpi=150)
 fig.suptitle(
     "Multivariable Confounder-Adjusted Models (Patient-Clustered 95% CIs)",
     fontsize=13, fontweight="bold", y=0.98,
@@ -762,23 +883,25 @@ for idx, r in los_plot_df.iterrows():
         fmt="o", color=col, markersize=7, elinewidth=2.0, capsize=3.5, zorder=4,
     )
     ax1.text(
-        r["ci_high_pct"] + 1.5, idx,
-        f"{r['pct_change_los']:+.1f}% [{r['ci_low_pct']:+.1f}, {r['ci_high_pct']:+.1f}] (p={fmt_p(r['p_value'])})",
+        r["ci_high_pct"] + 2.0, idx,
+        f"{r['pct_change_los']:+.1f}% [{r['ci_low_pct']:+.1f}, {r['ci_high_pct']:+.1f}] ({fmt_p_label(r['p_value'])})",
         va="center", ha="left", fontsize=8.0, color="#1F2937",
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.80, pad=0.8),
+        zorder=5,
     )
 
 ax1.axvline(0.0, linestyle="--", color="#444444", linewidth=1.2, zorder=2)
 ax1.set_yticks(y1)
 ax1.set_yticklabels(los_plot_df["label"], fontsize=8.8)
 ax1.set_xlabel("Adjusted % Change in Length of Stay (95% CI)")
-ax1.set_title(f"Outcome A: Log-LOS OLS (n={int(los_model.nobs)}, Adj R²={los_model.rsquared_adj:.2f})", fontsize=10.2)
-xmin1 = min(-15.0, float(los_plot_df["ci_low_pct"].min()) - 6.0)
-xmax1 = float(los_plot_df["ci_high_pct"].max()) + 44.0
+ax1.set_title(f"Outcome A: Log-LOS OLS (n={int(los_model.nobs)}, Adj R²={los_model.rsquared_adj:.2f})", fontsize=10.3)
+xmin1 = min(-58.0, float(los_plot_df["ci_low_pct"].min()) - 6.0)
+xmax1 = max(72.0, float(los_plot_df["ci_high_pct"].max()) + 52.0)
 ax1.set_xlim(xmin1, xmax1)
 ax1.grid(True, axis="x", linestyle=":", alpha=0.5)
 ax1.spines[["top", "right"]].set_visible(False)
 
-# Right panel: Adjusted Odds Ratios for 30-Day Readmission (log x-axis, OR = 1.0 null)
+# Right panel: Adjusted Odds Ratios for 30-Day Readmission (log scale, clean octave ticks)
 y2 = np.arange(len(rdm_plot_df))
 for idx, r in rdm_plot_df.iterrows():
     col = RED if r["term"] == "log2_adm_ntprobnp" else (NAVY if r["p_value"] < 0.05 else SLATE)
@@ -788,27 +911,106 @@ for idx, r in rdm_plot_df.iterrows():
         fmt="s", color=col, markersize=7, elinewidth=2.0, capsize=3.5, zorder=4,
     )
     ax2.text(
-        r["ci_high_or"] * 1.08, idx,
-        f"OR {r['odds_ratio']:.2f} [{r['ci_low_or']:.2f}, {r['ci_high_or']:.2f}] (p={fmt_p(r['p_value'])})",
+        r["ci_high_or"] * 1.12, idx,
+        f"OR {r['odds_ratio']:.2f} [{r['ci_low_or']:.2f}, {r['ci_high_or']:.2f}] ({fmt_p_label(r['p_value'])})",
         va="center", ha="left", fontsize=8.0, color="#1F2937",
+        bbox=dict(facecolor="white", edgecolor="none", alpha=0.80, pad=0.8),
+        zorder=5,
     )
 
 ax2.axvline(1.0, linestyle="--", color="#444444", linewidth=1.2, zorder=2)
 ax2.set_xscale("log")
+
+# Explicitly define evenly spaced octave ticks and suppress all cluttered minor log ticks
+or_ticks = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
+ax2.xaxis.set_major_locator(FixedLocator(or_ticks))
+ax2.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}"))
+ax2.xaxis.set_minor_locator(NullLocator())
+ax2.xaxis.set_minor_formatter(NullFormatter())
+plt.setp(ax2.get_xticklabels(), rotation=30, ha="right", fontsize=8.8)
+
 ax2.set_yticks(y2)
 ax2.set_yticklabels(rdm_plot_df["label"], fontsize=8.8)
 ax2.set_xlabel("Adjusted Odds Ratio for 30-Day Readmission (log scale, 95% CI)")
-ax2.set_title(f"Outcome B: Multivariable Logit (n={int(readm_model.nobs)}, AUC={auc_readm_mv:.3f})", fontsize=10.2)
-xmin2 = min(0.35, float(rdm_plot_df["ci_low_or"].min()) * 0.80)
-xmax2 = float(rdm_plot_df["ci_high_or"].max()) * 3.2
-ax2.set_xlim(xmin2, xmax2)
-ax2.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}"))
+ax2.set_title(f"Outcome B: Multivariable Logit (n={int(readm_model.nobs)}, AUC={auc_readm_mv:.3f})", fontsize=10.3)
+ax2.set_xlim(0.22, max(16.0, float(rdm_plot_df["ci_high_or"].max()) * 5.2))
 ax2.grid(True, axis="x", linestyle=":", alpha=0.5)
 ax2.spines[["top", "right"]].set_visible(False)
 
-fig.tight_layout(rect=[0, 0, 1, 0.93])
+fig.tight_layout(rect=[0, 0, 1, 0.93], w_pad=2.8)
 for ext in ("svg", "pdf"):
     out_p = FIG_DIR / f"hf_03_multivariable_forest_plot.{ext}"
     fig.savefig(out_p, format=ext, bbox_inches="tight", pad_inches=0.25)
-    print(f"Exported vector figure: {out_p}")
+    print(f"Exported polished vector figure: {out_p}")
+plt.close(fig)
+
+
+# ----------------------------------------------------------------------
+# FIGURE 4 (NEW): ROC Curve Comparison for 30-Day All-Cause Readmission
+# ----------------------------------------------------------------------
+# Compute exact ROC curves for all 4 predictors/models using in-memory data from Cell 5
+fpr_mv, tpr_mv, _, auc_mv_c = compute_roc_curve(readm_model.model.endog, readm_model.predict())
+fpr_adm, tpr_adm, thr_adm, auc_adm_c = compute_roc_curve(df_readm["readm_30d_y"], df_readm["adm_ntprobnp_pg_ml"])
+fpr_last, tpr_last, _, auc_last_c = compute_roc_curve(sub_serial["readm_30d_y"], sub_serial["last_ntprobnp_pg_ml"])
+fpr_chg, tpr_chg, _, auc_chg_c = compute_roc_curve(sub_serial["readm_30d_y"], sub_serial["ntprobnp_pct_change"])
+
+# Locate optimal screening cutoff on Admission NT-proBNP via Youden's J (max Sensitivity + Specificity - 1)
+j_idx = int(np.argmax(tpr_adm - fpr_adm))
+opt_thr = float(thr_adm[j_idx])
+opt_sens = float(tpr_adm[j_idx]) * 100.0
+opt_spec = (1.0 - float(fpr_adm[j_idx])) * 100.0
+
+fig, ax = plt.subplots(figsize=(7.6, 6.4), dpi=150)
+
+ax.plot(
+    fpr_mv, tpr_mv, color=NAVY, linewidth=2.5, zorder=4,
+    label=f"Multivariable Logit (5 predictors, n={int(readm_model.nobs)}) — AUC = {auc_mv_c:.3f}",
+)
+ax.plot(
+    fpr_adm, tpr_adm, color=RED, linewidth=2.4, zorder=5,
+    label=f"Admission NT-proBNP alone (n={len(df_readm)}) — AUC = {auc_adm_c:.3f}",
+)
+ax.plot(
+    fpr_last, tpr_last, color=TEAL, linewidth=1.8, linestyle="--", zorder=3,
+    label=f"Last In-Hospital NT-proBNP (n={len(sub_serial)}) — AUC = {auc_last_c:.3f}",
+)
+ax.plot(
+    fpr_chg, tpr_chg, color=SLATE, linewidth=1.6, linestyle=":", zorder=2,
+    label=f"In-Hospital % Change (n={len(sub_serial)}) — AUC = {auc_chg_c:.3f}",
+)
+ax.plot([0, 1], [0, 1], color="#99A3A4", linewidth=1.2, linestyle="--", zorder=1, label="Random Chance — AUC = 0.500")
+
+# Highlight Youden optimal cutoff on the Admission NT-proBNP curve
+ax.scatter(
+    [fpr_adm[j_idx]], [tpr_adm[j_idx]],
+    marker="*", s=160, color=AMBER, edgecolors="#1F2937", linewidth=0.9, zorder=6,
+)
+ax.annotate(
+    f"Optimal cutoff (Youden J)\n≥ {opt_thr:,.0f} pg/mL\nSens {opt_sens:.0f}% | Spec {opt_spec:.0f}%",
+    xy=(fpr_adm[j_idx], tpr_adm[j_idx]),
+    xytext=(min(0.62, fpr_adm[j_idx] + 0.14), max(0.38, tpr_adm[j_idx] - 0.16)),
+    fontsize=8.3, fontweight="bold", color="#1F2937",
+    bbox=dict(facecolor="#FEF9E7", edgecolor=AMBER, linewidth=0.9, boxstyle="round,pad=0.3"),
+    arrowprops=dict(arrowstyle="->", color="#1F2937", lw=1.1),
+    zorder=7,
+)
+
+ax.set_xlim(-0.02, 1.02)
+ax.set_ylim(-0.02, 1.02)
+ax.set_aspect("equal", adjustable="box")
+ax.set_xlabel("1 − Specificity (False Positive Rate)")
+ax.set_ylabel("Sensitivity (True Positive Rate)")
+ax.set_title(
+    "30-Day Readmission Discrimination (ROC Curves):\nAdmission NT-proBNP Drives Predictive Power",
+    fontsize=11.5, fontweight="bold", pad=12,
+)
+ax.legend(frameon=True, facecolor="white", framealpha=0.95, edgecolor="#D5D8DC", loc="lower right", fontsize=8.2)
+ax.grid(True, linestyle=":", alpha=0.55)
+ax.spines[["top", "right"]].set_visible(False)
+
+fig.tight_layout()
+for ext in ("svg", "pdf"):
+    out_p = FIG_DIR / f"hf_04_roc_curves.{ext}"
+    fig.savefig(out_p, format=ext, bbox_inches="tight", pad_inches=0.25)
+    print(f"Exported polished vector figure: {out_p}")
 plt.close(fig)

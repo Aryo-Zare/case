@@ -5,7 +5,7 @@
     
     HOW TO RUN (from Anaconda Prompt / Windows Terminal inside C:\code\case):
         streamlit run app/bi_monthly_report.py
-        it automatically opens i the default browser ( Edge ).
+        it automatically opens in the default browser ( Edge ).
         hwoever, since Edge has dark-background settings, to run it in Firefox, after running the conda command :
             paste this in the Firefox address bar :
                 http://localhost:8501/

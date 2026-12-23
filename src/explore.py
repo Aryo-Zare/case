@@ -1,5 +1,131 @@
 
 
+
+# %% preparations to export to FHIR 
+# %%% get exact column names in the sql database.
+
+import pandas as pd
+from db_utils import get_engine
+
+engine = get_engine()
+q = """
+SELECT table_schema, table_name, string_agg(column_name, ', ' ORDER BY ordinal_position) AS columns
+FROM information_schema.columns
+WHERE table_schema IN ('silver', 'bronze_registry', 'bronze_clinical', 'bronze_finance')
+  AND (
+      table_schema = 'silver'
+      OR table_name ~* '(org|hosp|clinic|proc|ops|cov|insur|payer|med)'
+  )
+GROUP BY 1, 2
+ORDER BY 1, 2;
+"""
+df_cols = pd.read_sql(q, engine)
+for _, r in df_cols.iterrows():
+    print(f"{r['table_schema']}.{r['table_name']}:\n  {r['columns']}\n")
+
+
+df_cols.to_excel(r'F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\table_columns.xlsx')
+
+# %%%% out
+
+
+df_cols.shape
+    # Out[6]: (22, 3)
+
+df_cols.columns
+    # Out[8]: Index(['table_schema', 'table_name', 'columns'], dtype='str')
+
+df_cols.index
+    # Out[9]: RangeIndex(start=0, stop=22, step=1)
+
+# %%% Drug Catalog Tables 
+
+import pandas as pd
+from db_utils import get_engine
+
+engine = get_engine()
+
+# 1. Inspect drug catalog table(s) in bronze_clinical (for drug_product_id lookup)
+q_drug = """
+SELECT table_name, string_agg(column_name, ', ' ORDER BY ordinal_position) AS columns
+FROM information_schema.columns
+WHERE table_schema = 'bronze_clinical'
+  AND table_name ~* '(drug|pharm|atc|subst|prod)'
+GROUP BY 1 ORDER BY 1;
+"""
+df_drug_tables = pd.read_sql(q_drug, engine)
+print("=== Drug Catalog Tables ===")
+print(df_drug_tables.to_string(index=False))
+
+# Peek at first 5 rows of each matched drug table
+for tbl in df_drug_tables["table_name"]:
+    print(f"\n--- Sample rows: bronze_clinical.{tbl} ---")
+    print(pd.read_sql(f"SELECT * FROM bronze_clinical.{tbl} LIMIT 5;", engine).to_string(index=False))
+
+# 2. Check distinct coded values needed for FHIR value-set mapping
+for label, sql in [
+    ("medication_admin.status",       "SELECT status, COUNT(*) FROM bronze_clinical.medication_admin GROUP BY 1 ORDER BY 2 DESC;"),
+    ("medication_order.intake_route", "SELECT intake_route, COUNT(*) FROM bronze_clinical.medication_order GROUP BY 1 ORDER BY 2 DESC;"),
+    ("fact_finance_case.coverage_type","SELECT coverage_type, COUNT(*) FROM silver.fact_finance_case GROUP BY 1 ORDER BY 2 DESC;"),
+    ("fact_vital.ucum_code / unit",   "SELECT parameter_name, valid_loinc_code, unit_text, ucum_code, COUNT(*) FROM silver.fact_vital GROUP BY 1,2,3,4 ORDER BY 1;"),
+]:
+    print(f"\n=== {label} ===")
+    print(pd.read_sql(sql, engine).to_string(index=False))
+
+# %%%% out
+
+'''
+    === Drug Catalog Tables ===
+      table_name                 columns
+    drug_product id, name, atc_code, pzn
+    
+    --- Sample rows: bronze_clinical.drug_product ---
+      id                           name atc_code      pzn
+    1001      Furosemid 40 mg Tabletten  C03CA01 04212346
+    1002  Bisoprolol 5 mg Filmtabletten  C07AB07 01234578
+    1003        Ramipril 5 mg Tabletten  C09AA05 07654321
+    1004  Spironolacton 25 mg Tabletten  C03DA01 03456782
+    1005 Enoxaparin 40 mg Fertigspritze  B01AB05 02345674
+    
+    === medication_admin.status ===
+     status  count
+          4  44460
+          3   1462
+          5   1415
+          7   1006
+          6    184
+    
+    === medication_order.intake_route ===
+    intake_route  count
+            oral   6911
+            i.v.   1803
+            s.c.   1561
+       inhalativ    160
+    
+    === fact_finance_case.coverage_type ===
+     coverage_type  count
+               1.0   2444
+               2.0    304
+               NaN     82
+               4.0     41
+               3.0     33
+    
+    === fact_vital.ucum_code / unit ===
+         parameter_name valid_loinc_code unit_text ucum_code  count
+           Atemfrequenz           9279-1      /min      /min   7928
+              Blutdruck          85354-9       NaN       NaN  14440
+            Diastolisch           8462-4      mmHg    mm[Hg]  14440
+     Glasgow Coma Scale              NaN       NaN       NaN    192
+          Körpergewicht          29463-7        kg        kg   3267
+            Körpergröße           8302-2        cm        cm   1373
+                   Puls           8867-4      /min      /min  14440
+         Sauerstoffgabe              NaN       NaN       NaN   2125
+    Sauerstoffsättigung          59408-5         %         %  14440
+          Schmerz (NRS)              NaN       NaN       NaN   3728
+             Systolisch           8480-6      mmHg    mm[Hg]  14440
+         Temperatur           8310-5        °C       Cel  14440
+'''
+
 # %%
 
 df = pd.read_sql("SELECT * FROM bronze_observation.analyte", engine)
@@ -26,6 +152,10 @@ df
     # 13  b773402b-93f2-4c9c-9227-fa67aae06d66  ...        NaN
     
     # [14 rows x 4 columns]
+
+# %%
+
+
 
 # %%
 
