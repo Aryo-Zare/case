@@ -1,6 +1,6 @@
 """
     db_utils.py
-    -----------
+    ---------------------------------------------------------------------------------
     Central helper module shared across all project scripts:
         - 00_load_bronze.py       (raw CSV ingestion into PostgreSQL)
         - 01_dq_audit.py          (automated data-quality audit reports)
@@ -10,7 +10,7 @@
         - 04a_hf_cohort_build.py  (Heart Failure research cohort & .pkl snapshot)
         - 04b_hf_analysis.py      (statistical modeling, sensitivity checks & figures)
         - 05_fhir_export.py       (pseudonymized FHIR R4 NDJSON + Bundle + HL7 CLI)
-    
+    --------------------------------------------------------------------------------
     Why this file exists (DRY principle — Don't Repeat Yourself):
         1. Single source of truth: Database connection details, folder paths, and
            SQL-block execution logic are defined once here and imported everywhere.
@@ -22,6 +22,12 @@
            automatically copies public outputs into your OneDrive backup folder —
            and silently skips mirroring on any machine where that folder does not
            exist.
+    --------------------------------------------------------------------------------
+    as a shared helper and configuration module, 
+        every pipeline script (00 through 05) imports it automatically when executed.
+        Hence, no need to execute it first-off !
+
+    env_3
 """
 
 import os                          # Reads optional environment variables (e.g. AVELIOS_DB_URL, AVELIOS_DATA_DIR)

@@ -1,0 +1,9 @@
+pandas>=2.1
+numpy>=1.26
+SQLAlchemy>=2.0
+psycopg2-binary>=2.9
+scipy>=1.11
+statsmodels>=0.14
+matplotlib>=3.8
+plotly>=5.20
+streamlit>=1.35
