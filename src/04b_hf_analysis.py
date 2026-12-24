@@ -37,18 +37,15 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from db_utils import FIG_DIR, PROJECT_ROOT, get_engine
+from db_utils import FIG_DIR, ONEDRIVE_MIRROR_DIR, OUT_DIR, PROJECT_ROOT, get_engine, mirror_to_onedrive
 
-OUT_DIR = Path(r'F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources')
-    #PROJECT_ROOT / "outputs"   # ( initially )
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
-# Locate the binary Pickle saved in Step 1 (checks OneDrive folder first, then local outputs/)
-PKL_CANDIDATES = [
-    FIG_DIR.parent / "hf_analysis_dataset.pkl",  # F:\OneDrive\...\case__Resources\hf_analysis_dataset.pkl
-    OUT_DIR / "hf_analysis_dataset.pkl",         # C:\code\case\outputs\hf_analysis_dataset.pkl
-]
+# Locate the binary Pickle saved in Step 1 (checks repo outputs/ first, then optional OneDrive)
+PKL_CANDIDATES = [OUT_DIR / "hf_analysis_dataset.pkl"]
+if ONEDRIVE_MIRROR_DIR is not None:
+    PKL_CANDIDATES.append(ONEDRIVE_MIRROR_DIR / "hf_analysis_dataset.pkl")
 
 df_raw = None
 for pkl_path in PKL_CANDIDATES:
@@ -547,6 +544,8 @@ REPORT_PATH = OUT_DIR / "hf_statistical_report.txt"
 REPORT_PATH.write_text("\n".join(report_sections), encoding="utf-8")
 print(f"\nSaved full Heart Failure statistical report to: {REPORT_PATH}")
 
+mirror_to_onedrive(REPORT_PATH)
+
 
 #%% Cell 8: Export 4 Polished Publication-Grade Matplotlib Vector Figures (.svg & .pdf -> OneDrive)
 # Pure native Matplotlib vector rendering (zero Kaleido/Chrome subprocesses).
@@ -1014,3 +1013,8 @@ for ext in ("svg", "pdf"):
     fig.savefig(out_p, format=ext, bbox_inches="tight", pad_inches=0.25)
     print(f"Exported polished vector figure: {out_p}")
 plt.close(fig)
+
+# Mirror all research figures (.svg & .pdf) to OneDrive\Figures if present locally
+mirrored_fig = mirror_to_onedrive(FIG_DIR, subdir="Figures")
+if mirrored_fig:
+    print(f"Mirrored Heart Failure figures to OneDrive: {mirrored_fig}")

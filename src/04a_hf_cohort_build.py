@@ -25,12 +25,12 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from db_utils import PROJECT_ROOT, get_engine, run_sql_block
+from db_utils import OUT_DIR, PROJECT_ROOT, get_engine, mirror_to_onedrive, run_sql_block
 
 engine = get_engine()
 SQL_HF_PATH = PROJECT_ROOT / "sql" / "04_hf_cohort.sql"
-OUT_DIR = Path(r'F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources')
 OUT_DIR.mkdir(parents=True, exist_ok=True)
+
 
 
 #%% Cell 2: Materialize gold.fact_hf_research_cohort in PostgreSQL
@@ -61,6 +61,8 @@ for title, block_name in inspection_blocks:
 
 INSPECT_PATH = OUT_DIR / "hf_cohort_inspection.txt"
 INSPECT_PATH.write_text("\n".join(report_lines), encoding="utf-8")
+mirror_to_onedrive(INSPECT_PATH)
+
 print(f"\nSaved cohort inspection report to: {INSPECT_PATH}")
 
 
@@ -177,7 +179,13 @@ miss_df = pd.DataFrame({
     "pct_present": (100.0 * df_hf[key_cols].notna().mean()).round(1),
 })
 print(miss_df.to_string())
-miss_df.to_pickle(OUT_DIR / "missingness_for_key_modeling_variables.pkl" )
+
+# save
+MISS_PKL_PATH = OUT_DIR / "missingness_for_key_modeling_variables.pkl"
+miss_df.to_pickle(MISS_PKL_PATH)
+mirror_to_onedrive(PKL_PATH)
+mirror_to_onedrive(MISS_PKL_PATH)
+
 
 # %%% out
 

@@ -29,7 +29,8 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 # Pull shared paths, DB engine, and SQL-block runner from our helper module
-from db_utils import PROJECT_ROOT, get_engine, run_sql_block
+from db_utils import OUT_DIR, PROJECT_ROOT, get_engine, mirror_to_onedrive, run_sql_block
+
 
 # 1. Create the SQLAlchemy connection engine to localhost:5433/avelios_case
 engine = get_engine()
@@ -40,7 +41,6 @@ SQL_PATH = PROJECT_ROOT / "sql" / "00_dq_audit.sql"
 # 3. Create the outputs/ folder automatically if it does not exist yet
 #    parents=True  : creates any missing parent folders in the path
 #    exist_ok=True : does not raise an error if outputs/ already exists
-OUT_DIR = PROJECT_ROOT / "outputs"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 REPORT_PATH = OUT_DIR / "dq_audit_report.txt"
 
@@ -207,6 +207,8 @@ dd_lines = [
 DRILLDOWN_PATH.write_text("\n".join(dd_lines), encoding="utf-8")
 print(f"\nSaved drill-down report to: {DRILLDOWN_PATH}")
 
+mirror_to_onedrive(DRILLDOWN_PATH)
+
 # Saved drill-down report to: C:\code\case\outputs\dq_drilldown_report.txt
 
 #%% Cell 8: Save full audit report to disk
@@ -215,6 +217,8 @@ print(f"\nSaved drill-down report to: {DRILLDOWN_PATH}")
 REPORT_PATH.write_text("\n".join(report_lines), encoding="utf-8")
 print(f"\nSaved complete audit report to: {REPORT_PATH}")
 print(f"Total checks stored in `results` dict: {len(results)}")
+
+mirror_to_onedrive(REPORT_PATH)
 
 # %% out
 

@@ -1,0 +1,9 @@
+                                                                         check_name                                                                                result
+                                        silver.fact_vital (total active / DQ flags) 105253 | decimal_shift_x10=39, excluded_zero_pulse=20, ok=105182, unit_grams_to_kg=12
+                    silver.fact_procedure (total / linked_surgery / lat_mismatches)                                                                        2459 / 915 / 0
+                              HF (I50% confirmed) counts: clinical vs finance_coded                                                       clinical=476, finance_coded=476
+                                           silver.fact_diagnosis (by source_system)                                 clinical=6076 (norm=383), finance_coded=6165 (norm=0)
+             Creatinine harmonized (total / converted from umol/L / min..max mg/dL)                                                              4489 / 1142 / 0.23..2.66
+       NT-proBNP harmonized (total / Hafen backfilled / >35000 censored / min..max)                                                        1783 / 404 / 4 / 11.5..35000.0
+                                  silver.fact_lab_result stay_link_method breakdown                               fzf_time_window=652, unique_case_stay=40739, unlinked=6
+silver.fact_lab_result (total final / unit_converted / loinc_backfilled / censored)                                                            41397 / 2284 / 2688 / 1419

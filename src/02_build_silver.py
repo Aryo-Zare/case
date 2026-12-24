@@ -22,7 +22,9 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from db_utils import PROJECT_ROOT, get_engine, run_sql_block
+from db_utils import OUT_DIR, PROJECT_ROOT, get_engine, mirror_to_onedrive, run_sql_block
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+
 
 engine = get_engine()
 SQL_CORE_PATH = PROJECT_ROOT / "sql" / "01_silver_core.sql"
@@ -51,12 +53,13 @@ print("\n=== SILVER CORE VERIFICATION ===")
 print(df_verify_core.to_string(index=False))
 
 #---- save
-df_verify_core.to_pickle(r'F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\df_verify_core.pkl')
+core_pkl = OUT_DIR / "df_verify_core.pkl"
+core_txt = OUT_DIR / "df_verify_core.txt"
+df_verify_core.to_pickle(core_pkl)
+core_txt.write_text(df_verify_core.to_string(index=False), encoding="utf-8")   # txt | notepad
+mirror_to_onedrive(core_pkl)
+mirror_to_onedrive(core_txt)
 
-# txt | notepad
-file_path = r"F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\df_verify_core.txt"
-with open(file_path, "w", encoding="utf-8") as f:
-    f.write(df_verify_core.to_string(index=False))
 # cell-186
 
 
@@ -85,12 +88,13 @@ print("\n=== SILVER CLINICAL VERIFICATION ===")
 print(df_verify_clinical.to_string(index=False))
 
 #---- save
-df_verify_clinical.to_pickle(r'F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\df_verify_clinical.pkl')
+clin_pkl = OUT_DIR / "df_verify_clinical.pkl"
+clin_txt = OUT_DIR / "df_verify_clinical.txt"
+df_verify_clinical.to_pickle(clin_pkl)
+clin_txt.write_text(df_verify_clinical.to_string(index=False), encoding="utf-8")   # txt | notepad
+mirror_to_onedrive(clin_pkl)
+mirror_to_onedrive(clin_txt)
 
-# txt | notepad
-file_path = r"F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\df_verify_clinical.txt"
-with open(file_path, "w", encoding="utf-8") as f:
-    f.write(df_verify_clinical.to_string(index=False))
 # cell-188
 
 # %%

@@ -36,10 +36,9 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 # Pull central database engine AND the shared OneDrive Figures directory from db_utils.py
-from db_utils import FIG_DIR, get_engine
+from db_utils import FIG_DIR, OUT_DIR, get_engine, mirror_to_onedrive
 
 # Local pipeline folder (holds gold_monthly_bi_kpis.csv fallback and text audit logs)
-OUT_DIR = PROJECT_ROOT / "outputs"
 CSV_FALLBACK = OUT_DIR / "gold_monthly_bi_kpis.csv"
 
 # Consistent executive color palette across all 4 Nordstadt hospitals
@@ -670,6 +669,11 @@ def export_static_bi_artifacts(df_all: pd.DataFrame) -> Path:
 
     # --- STEP B: NATIVE MATPLOTLIB VECTOR FIGURES (.svg and .pdf) ---
     _save_mpl_vector_figures(df_valid)
+
+    # Mirror all BI visual artifacts (.html, .svg, .pdf) to OneDrive\Figures if present locally
+    mirrored = mirror_to_onedrive(FIG_DIR, subdir="Figures")
+    if mirrored:
+        print(f"Mirrored BI visual artifacts to OneDrive: {mirrored}")
 
     return html_path
 

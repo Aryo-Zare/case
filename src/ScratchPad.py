@@ -126,7 +126,7 @@ for label, sql in [
          Temperatur           8310-5        °C       Cel  14440
 '''
 
-# %%
+# %% explore
 
 df = pd.read_sql("SELECT * FROM bronze_observation.analyte", engine)
 
@@ -153,9 +153,9 @@ df
     
     # [14 rows x 4 columns]
 
-# %%
+# %%'
 
 
 
-# %%
+# %%'
 

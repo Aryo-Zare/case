@@ -21,11 +21,10 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from db_utils import PROJECT_ROOT, get_engine, run_sql_block
+from db_utils import OUT_DIR, PROJECT_ROOT, get_engine, mirror_to_onedrive, run_sql_block
 
 engine = get_engine()
 SQL_BI_PATH = PROJECT_ROOT / "sql" / "03_gold_monthly_bi.sql"
-OUT_DIR = PROJECT_ROOT / "outputs"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 #%% Cell 2: Build Gold BI base table + monthly KPI view in PostgreSQL
@@ -57,12 +56,15 @@ SUMMARY_PATH = OUT_DIR / "bi_gold_summary.txt"
 SUMMARY_PATH.write_text("\n".join(lines), encoding="utf-8")
 print(f"\nSaved BI summary report to: {SUMMARY_PATH}")
 
+mirror_to_onedrive(SUMMARY_PATH)
+
 #%% Cell 4: Export gold.v_monthly_bi_kpis to CSV snapshot (used as offline fallback by Streamlit)
 df_monthly_bi = pd.read_sql("SELECT * FROM gold.v_monthly_bi_kpis", engine)
 CSV_PATH = OUT_DIR / "gold_monthly_bi_kpis.csv"
 df_monthly_bi.to_csv(CSV_PATH, index=False, encoding="utf-8")
 print(f"Exported {len(df_monthly_bi)} monthly hospital x department rows to: {CSV_PATH}")
 
+mirror_to_onedrive(CSV_PATH)
 
 # Saved BI summary report to: C:\code\case\outputs\bi_gold_summary.txt
 # Exported 418 monthly hospital x department rows to: C:\code\case\outputs\gold_monthly_bi_kpis.csv

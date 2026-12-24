@@ -4,12 +4,14 @@
     Interactive BI Monthly Report Prototype (Case Part 3) built with Streamlit + Plotly.
     
     HOW TO RUN (from Anaconda Prompt / Windows Terminal inside C:\code\case):
+        conda activate env_3  # <your_environment>
+        cd C:\code\case
         streamlit run app/bi_monthly_report.py
-        it automatically opens in the default browser ( Edge ).
-        hwoever, since Edge has dark-background settings, to run it in Firefox, after running the conda command :
-            paste this in the Firefox address bar :
-                http://localhost:8501/
-            top-right : select : light theme.
+            it automatically opens in the default browser ( Edge ).
+            hwoever, since Edge has dark-background settings, to run it in Firefox, after running the conda command :
+                paste this in the Firefox address bar :
+                    http://localhost:8501/
+                top-right : select : light theme.
     
     ARCHITECTURE:
       PostgreSQL `gold.v_monthly_bi_kpis` (or CSV fallback)

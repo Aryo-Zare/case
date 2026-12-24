@@ -1,0 +1,23 @@
+
+==============================================================================
+1. HF COHORT OVERVIEW (HD vs ND, DEATHS, CENSORING, DQ)
+==============================================================================
+hf_diag_type  n_stays  n_unique_patients  in_both_clinical_and_finance  hd_nd_disagreement  n_nyha_iv  has_any_ntprobnp  has_creatinine  n_in_hosp_deaths  n_right_censored_30d  n_eligible_30d_readm  n_implausible_age_gt110
+          HD      280                262                           266                  14         81               279             279                 5                    15                   260                        2
+          ND      201                188                           199                 201         65               201             201                10                    16                   175                        2
+
+==============================================================================
+2. ADMISSION NT-PROBNP TIMING & LAB COVERAGE
+==============================================================================
+hf_diag_type        timing_bucket  n_stays  from_hafen_lab  n_censored_gt35000 min_hrs max_hrs median_ntprobnp
+          HD   0_missing_ntprobnp        1               0                   0    None    None            None
+          HD 2_within_24h (0-24h)      279              60                   2     0.3     1.2          3028.8
+          ND   1_before_adm (<0h)        1               0                   0  -704.8  -704.8          2338.4
+          ND 2_within_24h (0-24h)      200              42                   2     0.3     1.2          2910.0
+
+==============================================================================
+3. 30-DAY READMISSIONS & COMORBIDITY PREVALENCE
+==============================================================================
+hf_diag_type  n_elig_with_bnp  n_readm_30d_all_with_bnp  n_readm_30d_hf_with_bnp readm_30d_all_pct  negative_readm_gaps  n_fzf_stays  stays_with_serial_bnp pct_afib pct_cad pct_htn pct_diabetes pct_ckd pct_copd
+          HD              259                        20                       20               7.7                    0           16                    274     38.6     0.0    56.1         23.9    12.1      0.0
+          ND              175                        22                       21              12.6                    0            5                    201     37.8     0.0   100.0         23.9     9.5      0.0

@@ -1,0 +1,9 @@
+                                                   check_name                                            result
+            silver.person_id_map (total raw -> unique master)                                      2044 -> 1985
+                               silver.person_id_map breakdown      direct=1985, kvnr_dedup=3, registry_merge=56
+silver.dim_person (rows / implausible_age / death_reconciled)                                      1985 / 8 / 3
+            silver.dim_org_department (departments / clinics)                                            21 / 4
+      silver.fact_stay (total / completed_inpatient / deaths)                                  2990 / 2286 / 21
+   silver.fact_finance_case (total / non-cancelled / has_drg)                                2904 / 2878 / 2274
+             silver.bridge_stay_finance_case (by link_source) fallback_person_ik_time=89, interface_bridge=2825
+ ASSERT: non-cancelled stays with >1 finance_case (must be 0)                                                 0

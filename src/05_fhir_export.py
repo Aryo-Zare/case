@@ -20,8 +20,10 @@
       4) Automated 100% Python R4 structural, reference-integrity & zero-PII-leakage audit,
          plus automatic invocation of the official HL7 FHIR Validator (`validator_cli.jar`).
          
-     note : before running this : to check for the xact column names in the dataset, run :
-         C:\code\case\src\explore.py
+     note : 
+         before running this : to check for the xact column names in the dataset, run :
+             C:\code\case\src\explore.py
+         Java_CLI should be installed i powershell.
 """
 
 #%% Cell 1: Imports, Paths & Pseudonymization Secret Setup
@@ -43,24 +45,21 @@ SRC_DIR = Path(__file__).resolve().parent
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from db_utils import PROJECT_ROOT, get_engine
+from db_utils import (
+    FHIR_DIR as FHIR_OUT_DIR,
+    ONEDRIVE_MIRROR_DIR,
+    PRIVATE_DIR as PRIVATE_KEY_DIR,
+    PROJECT_ROOT,
+    get_engine,
+    mirror_to_onedrive,
+)
 
 engine = get_engine()
 
-# --- Output paths (project-relative defaults so the repo runs on ANY machine) ---
-FHIR_OUT_DIR = PROJECT_ROOT / "outputs" / "fhir"
-PRIVATE_KEY_DIR = PROJECT_ROOT / "outputs" / "private"   # Strictly gitignored!
 FHIR_OUT_DIR.mkdir(parents=True, exist_ok=True)
 PRIVATE_KEY_DIR.mkdir(parents=True, exist_ok=True)
+ONEDRIVE_FHIR_DIR = (ONEDRIVE_MIRROR_DIR / "FHIR_resources") if ONEDRIVE_MIRROR_DIR else None
 
-# Optional OneDrive mirror (read from .env or default local OneDrive path if present)
-ONEDRIVE_ROOT = Path(
-    os.getenv(
-        "ONEDRIVE_EXPORT_DIR",
-        r"F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources",
-    )
-)
-ONEDRIVE_FHIR_DIR = ONEDRIVE_ROOT / "FHIR_resources" if ONEDRIVE_ROOT.exists() else None
 
 # Optional path to official HL7 FHIR Validator JAR (kept outside Git repo)
 HL7_VALIDATOR_JAR = Path(os.getenv("HL7_VALIDATOR_JAR", r"C:\tools\fhir\validator_cli.jar"))
@@ -1260,13 +1259,11 @@ VAL_REPORT_PATH = FHIR_OUT_DIR / "fhir_validation_report.txt"
 VAL_REPORT_PATH.write_text("\n".join(report_lines), encoding="utf-8")
 print(f"\nSaved validation report to: {VAL_REPORT_PATH}")
 
-# E. Optional local mirror to OneDrive (runs only on your PC; skipped on reviewer machines)
-if ONEDRIVE_FHIR_DIR is not None:
-    ONEDRIVE_FHIR_DIR.mkdir(parents=True, exist_ok=True)
-    for fpath in FHIR_OUT_DIR.iterdir():
-        if fpath.is_file():
-            shutil.copy2(fpath, ONEDRIVE_FHIR_DIR / fpath.name)
-    print(f"Mirrored public FHIR artifacts to OneDrive: {ONEDRIVE_FHIR_DIR}")
+#---- E. Optional local mirror to OneDrive (runs only on your PC; skipped on reviewer machines)
+mirrored_fhir = mirror_to_onedrive(FHIR_OUT_DIR, subdir="FHIR_resources")
+if mirrored_fhir:
+    print(f"Mirrored public FHIR artifacts to OneDrive: {mirrored_fhir}")
+
 
 # %% out
 

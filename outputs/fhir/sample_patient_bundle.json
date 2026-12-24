@@ -2,7 +2,7 @@
   "resourceType": "Bundle",
   "id": "nordstadt-hf-sample-patient-bundle",
   "type": "collection",
-  "timestamp": "2026-12-23T14:27:06Z",
+  "timestamp": "2026-12-24T10:08:40Z",
   "entry": [
     {
       "fullUrl": "https://klinikgruppe-nordstadt.de/fhir/Organization/org-hosp-8ca9ba3a30d6",

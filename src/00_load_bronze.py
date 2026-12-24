@@ -4,7 +4,22 @@
 import csv
 from pathlib import Path
 import pandas as pd
-from db_utils import DATA_PKG_DIR, get_engine   # Pull central path & DB connection from db_utils.py
+
+'''
+    when running python src/00_load_bronze.py from the repo root on a fresh machine ,
+    if importing db_utils without adding src/ to sys.path, 
+    will raise ModuleNotFoundError: 
+        No module named 'db_utils'.
+'''
+import sys
+SRC_DIR = Path(__file__).resolve().parent
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+
+# Pull central path & DB connection from db_utils.py
+from db_utils import DATA_PKG_DIR, OUT_DIR, get_engine, mirror_to_onedrive
+
 
 PKG_DIR = DATA_PKG_DIR                          # Points to F:\OneDrive\...\candidate_package
 engine = get_engine()                           # Connects to localhost:5433/avelios_case
@@ -121,7 +136,12 @@ for svc in MICROSERVICES:
 df_counts = pd.DataFrame(rows)
 print(df_counts.to_string(index=False))
 
-df_counts.to_pickle(r'F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\df_counts.pkl')
+# save to C:\project_folder + OneDrive.
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+counts_pkl = OUT_DIR / "df_counts.pkl"
+df_counts.to_pickle(counts_pkl)
+mirror_to_onedrive(counts_pkl)
+
 
 # %% output
 
