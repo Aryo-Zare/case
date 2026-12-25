@@ -163,10 +163,9 @@ case/
 ├── outputs/
 │   ├── *.txt, *.csv                  # Audit, BI summary & Heart Failure statistical reports
 │   ├── figures/                      # Offline BI HTML + 7 vector figures (.svg & .pdf)
-│   └── fhir/                         # 8 FHIR R4 NDJSON files + sample Bundle + HL7 validation report
-├── .streamlit/config.toml            # Enforces crisp light theme in Streamlit
-├── .env.example                      # Reference template for DB URL, data path & pseudonymization salt
-├── .gitignore                        # Excludes .env, outputs/private/ (re-ID key), raw data & .pkl
+│   ├── fhir/                         # 8 FHIR R4 NDJSON files + sample Bundle + HL7 validation report
+│   └── private/                      # secret mapping key for future patient identification.
+├── .gitignore                        # (not included here, but good practice) : Excludes outputs/private/ (re-ID key)
 ├── environment.yaml                  # Exported Conda environment
 ├── requirements.txt                  # Minimal cross-platform Python dependencies
 └── README.md
@@ -174,7 +173,7 @@ case/
 
 ---
 
-## Executive Highlights & Visual Showcase
+## Executive Highlights & Visualizations
 
 ### BI Standard-Monatsbericht (`n = 2,274` Coded/Billed Inpatient DRG Cases)
 
@@ -246,13 +245,14 @@ Exports the complete 479-stay Heart Failure cohort (`427` unique patients) as **
 
 ## AI-Tool Disclosure
 
-AI assistants (Gemini) were used during development as an engineering collaborator for boilerplate SQL/Python scaffolding, Matplotlib/Plotly layout refinement, FHIR R4 profile lookup (`de.basisprofil.r4`, HL7 Vital Signs magic LOINC codes), and documentation drafting. All architectural choices (dual *"Fall"* grain, DQ Fix/Flag/Exclude rules, fallback stay-case bridge, laboratory unit harmonization, statistical modeling & sensitivity checks, synthetic trajectory forensics, and DSGVO/MII pseudonymization boundaries) were independently specified, verified empirically against PostgreSQL outputs, and reviewed line-by-line by the author.
+AI assistants (Gemini) were used during development as an engineering collaborator for boilerplate SQL/Python scaffolding, Matplotlib/Plotly layout refinement, FHIR R4 profile lookup (`de.basisprofil.r4`, HL7 Vital Signs magic LOINC codes), and documentation drafting. All architectural choices (dual *"Fall"* grain, DQ Fix/Flag/Exclude rules, fallback stay-case bridge, laboratory unit harmonization, statistical modeling & sensitivity checks, synthetic trajectory forensics, and DSGVO/MII pseudonymization boundaries) were independently specified, verified empirically against PostgreSQL outputs, and reviewed by the author.
 
 ---
 
 ## What I Would Do Next (With More Time)
 
 1. **Automated Production DQ & CI/CD Pipeline:** Migrate SQL transformations into **dbt** with automated `dbt test` assertions (`not_null`, `unique`, freshness, lab-unit/LOINC drift alerts, and monthly billing-lag monitors) triggered on every ETL run.
-2. **Deeper Clinical Research Extensions:** Add **Fine–Gray competing-risk survival modeling** for 30-day readmission (modeling the 15 in-hospital deaths explicitly rather than excluding them), evaluate **guideline-directed medical therapy (GDMT)** adherence from `medication_admin` (beta-blockers, ACEi/ARNi, MRA, loop diuretics), and apply **restricted cubic splines** for nonlinear NT-proBNP risk curves.
-3. **Full MII Kerndatensatz (MII KDS) Profile & Terminology Server Validation:** Validate all exported FHIR resources directly against official **MII KDS** profiles (`MII_PR_Person_PatientPseudonymisiert`, `MII_PR_Labor_Laboruntersuchung`, `MII_PR_Diagnose_Condition`) connected to a live **Ontoserver** terminology service (resolving BfArM ICD-10-GM, OPS, ATC, and SNOMED CT dual-coding), and replace local HMAC scripts with a dedicated **gPAS / E-PIX Treuhandstelle** service.
-4. **Expanded BI Controlling Metrics:** Add DRG **uGVD/oGVD** outlier share (*Abschläge* / *Zuschläge*), bed occupancy (*Bettenauslastung*), and multi-department transfer (*Verlegungs-*) attribution views alongside *entlassende Fachabteilung*.
+2. **Prospective ML Risk Scoring (Once Scaled Beyond `EPV = 8.4`):** Parsimonious, patient-clustered regression was intentionally retained for the current 42-event readmission cohort to avoid overfitting. Once the multi-hospital registry scales to `>2,000` stays (`>200` events), benchmark **LASSO / Elastic-Net Logit** against **LightGBM / XGBoost** with **SHAP** explainability using temporal validation (2025 train → 2026 test) under **TRIPOD+AI** guidelines, evaluating calibration curves, Brier score, and **Decision Curve Analysis (DCA)**.
+3. **Longitudinal EHR Trajectory Modeling:** On real (non-synthetic) hospital stays, build dynamic time-window features and sequence models across `fact_lab_result`, `fact_vital`, and `medication_admin` to capture inpatient diuretic dose escalation, weight loss, blood-pressure response, and true NT-proBNP clearance curves before discharge.
+4. **Unsupervised Heart Failure Phenotyping:** Apply **UMAP**, **Gaussian Mixture Models (GMM)**, or **Hierarchical Clustering** across admission labs, vitals, age, and comorbidities to identify distinct clinical sub-phenotypes (e.g., cardiorenal elderly vs. acute hypervolemic) for targeted post-discharge follow-up clinics.
+
