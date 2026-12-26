@@ -11,9 +11,11 @@
 End-to-end analytical data platform integrating four uncleaned Avelios microservice databases (`registry_db`, `clinical_db`, `observation_db`, `finance_db`) into a governed **Medallion Architecture** (**Bronze → Silver → Gold**) in **PostgreSQL 19**, powering:
 
 1. **Cross-Microservice Integration & Data Quality Governance** (10 cleaned `silver.*` tables + 28 automated SQL DQ checks)
-2. **Executive BI Standard-Monatsbericht** (additive `gold.v_monthly_bi_kpis`, interactive Streamlit app, offline HTML report, and 3 vector charts)
+2. **BI Standard-Monatsbericht** (additive `gold.v_monthly_bi_kpis`, interactive Streamlit app, offline HTML report, and 3 vector charts)
 3. **Cardiology Heart Failure Register & NT-proBNP Outcomes Study** (`n = 479` stays / `427` patients; patient-clustered Log-LOS OLS, 30-day readmission logistic regression, 7 sensitivity specifications, and 4 vector charts)
 4. **Pseudonymized Native FHIR R4 Research Export** (`60,524` resources across all 8 mandatory + optional resource types, validated with **0 errors** via the official HL7 FHIR Validator + German Basisprofile `de.basisprofil.r4#1.5.4`)
+5. **Detailed technical report:** See [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md) for the complete 12-item Data Quality Register, full CMI KPI specification, dual-*"Fall"* schema tables, Heart Failure sensitivity suite, and FHIR R4 pseudonymization & validation audit.
+
 
 ---
 
@@ -134,7 +136,8 @@ Run the pipeline in sequence from the repository root (`C:\code\case`):
 | **6** | `python src/04a_hf_cohort_build.py` | Build `gold.fact_hf_research_cohort`, CKD-EPI 2021 eGFR & cohort checks | `hf_cohort_inspection.txt`, `hf_analysis_dataset.pkl` |
 | **7** | `python src/04b_hf_analysis.py` | Run CONSORT, Table 1, clustered OLS/Logit, 7 sensitivity models & 4 figures | `hf_statistical_report.txt`, `figures/hf_01..04.{svg,pdf}` |
 | **8** | `python src/05_fhir_export.py` | Export pseudonymized FHIR R4 NDJSON + Bundle + run HL7 Validator | `fhir/*.ndjson` (8 files), `fhir/sample_patient_bundle.json`, `fhir/fhir_validation_report.txt` *(+ gitignored `private/private_treuhandstelle_key.csv`)* |
-| **9** | `streamlit run app/bi_monthly_report.py` | Launch interactive BI Standard-Monatsbericht (`http://localhost:8501`) | Live interactive dashboard (falls back to CSV if DB is offline) |
+| **9** | `python src/06_schema_erd_diagrams.py` | Render reproducible ERD & data-lineage vector diagrams | `figures/erd_01..04.{svg,pdf}` |
+| **10** | `streamlit run app/bi_monthly_report.py` | Launch interactive BI Standard-Monatsbericht (`http://localhost:8501`) | Live interactive dashboard (falls back to CSV if DB is offline) |
 
 ---
 
@@ -144,6 +147,8 @@ Run the pipeline in sequence from the repository root (`C:\code\case`):
 case/
 ├── app/
 │   └── bi_monthly_report.py          # Interactive Streamlit BI prototype (live DB + CSV fallback)
+├── docs/
+│   └── TECHNICAL_REPORT.md           # Full written methodology, 12-item DQ register, CMI spec & FHIR audit
 ├── sql/
 │   ├── 00_dq_audit.sql               # 28 read-only Bronze DQ & drill-down queries
 │   ├── 01_silver_core.sql            # MPI person_id_map, dim_person, org hierarchy, stay/case bridge
@@ -159,10 +164,11 @@ case/
 │   ├── 03b_bi_charts.py              # Shared KPI rollup math, offline Plotly HTML report & 3 BI vector charts
 │   ├── 04a_hf_cohort_build.py        # Builds HF cohort table, computes CKD-EPI 2021 eGFR & exports .pkl
 │   ├── 04b_hf_analysis.py            # Runs Table 1, clustered OLS/Logit, 7 sensitivity specs & 4 HF figures
-│   └── 05_fhir_export.py             # Exports pseudonymized FHIR R4 NDJSON + sample Bundle & runs HL7 CLI
+│   ├── 05_fhir_export.py             # Exports pseudonymized FHIR R4 NDJSON + sample Bundle & runs HL7 CLI
+│   └── 06_schema_erd_diagrams.py     # Generates 4 reproducible vector ERD & lineage diagrams (.svg & .pdf)
 ├── outputs/
 │   ├── *.txt, *.csv                  # Audit, BI summary & Heart Failure statistical reports
-│   ├── figures/                      # Offline BI HTML + 7 vector figures (.svg & .pdf)
+│   ├── figures/                      # Offline BI HTML + 11 vector figures (BI, HF & ERD in .svg & .pdf)
 │   ├── fhir/                         # 8 FHIR R4 NDJSON files + sample Bundle + HL7 validation report
 │   └── private/                      # secret mapping key for future patient identification.
 ├── .gitignore                        # (not included here, but good practice) : Excludes outputs/private/ (re-ID key)
@@ -173,7 +179,39 @@ case/
 
 ---
 
-## Executive Highlights & Visualizations
+## Highlights & Visualizations
+
+### Data Integration, Target Model & Dual-"Fall" Grain
+
+All 37 raw tables across Avelios's four isolated microservices are integrated into **10 governed `silver.*` tables** with explicit primary keys, resolving cross-database identity gaps and audited Data Quality traps before serving separate BI and Research/FHIR grains.
+
+#### Architecture Figure 1 — Silver & Gold Analytical Target Model ERD
+![Silver and Gold Target Model ERD](outputs/figures/erd_02_silver_gold_target_model.svg)
+
+* **Takeaway:** Centralizes master patient resolution (`silver.person_id_map` → `silver.dim_person`, `1,985` unique patients) and department hierarchy (`silver.dim_org_department`, eliminating multi-department ward fan-out) above a dual-grain backbone (`silver.fact_stay` ↔ `silver.bridge_stay_finance_case` ↔ `silver.fact_finance_case`) and four harmonized clinical fact tables (`diagnosis`, `procedure`, `vital`, `lab_result`).
+
+#### Architecture Figure 2 — Cross-DB Key Resolution & Dual "Fall" Architecture
+![Cross-DB Key Resolution and Dual Fall Architecture](outputs/figures/erd_03_dual_fall_grain_bridge.svg)
+
+* **Takeaway:** Shows why hospital analytics cannot rely on a single *"Fall"* definition. **Heart Failure Research & FHIR R4** require **physical-stay grain** (`stay_id`) so *Fallzusammenführungen* (`11` merged cases) do not hide 30-day readmissions and admission timestamps remain exact; **Executive BI** requires **billing-case grain** (`finance_case_id`) so G-DRG revenue and CMI are never double-counted. The audited M:N bridge also rescues **63 BI cases** via a deterministic `±48h` temporal fallback (max observed gap `0.65h`) and filters **25 cancelled Storno cases**.
+
+<details>
+<summary><strong>Expand Full Source Database Mental Map (37 Raw Bronze Tables) &amp; End-to-End Lineage</strong></summary>
+
+#### Reference Map 1 — 4 Isolated Bronze Microservices & Audited Data Quality Traps
+![Bronze 4 Microservices Mental Map](outputs/figures/erd_01_bronze_4_microservices.svg)
+
+* **Takeaway:** Maps all 37 untouched source tables across `bronze_registry` (11), `bronze_finance` (10), `bronze_clinical` (10), and `bronze_observation` (6), highlighting the exact DQ traps caught by the 28 automated checks—including `2,067` stale pre-merge `person_id` references, `383` malformed clinical ICD codes, swapped surgery/procedure laterality (`1=L/2=R` vs. `1=R/2=L`), vital-sign outliers, and missing *MVZ Labor Hafen* LOINC codes/units (`102` rescued HF stays).
+
+#### Reference Map 2 — End-to-End Table Lineage (Bronze → Silver → Gold → Deliverables)
+![End-to-End Bronze to Gold Lineage Map](outputs/figures/erd_04_bronze_to_gold_lineage.svg)
+
+* **Takeaway:** Provides full traceability from every source table cluster through the 10 materialized Silver tables into the Gold BI view, Gold Heart Failure research cohort, and FHIR R4 Bulk Data export.
+
+</details>
+
+---
+
 
 ### BI Standard-Monatsbericht (`n = 2,274` Coded/Billed Inpatient DRG Cases)
 
@@ -230,7 +268,7 @@ Harmonizing *MVZ Labor Hafen* lab records in the Silver layer rescued **102 Hear
 * **Takeaway:** Admission NT-proBNP alone (**AUC = 0.747**) captures virtually all of the 5-predictor multivariable model's discrimination (**AUC = 0.756**), whereas serial `% change` performs at random chance (**AUC = 0.471**). Youden's $J$ identifies **`≥ 4,287 pg/mL`** (Sensitivity **79%**, Specificity **69%**) as a practical discharge-triage threshold for intensified post-discharge follow-up.
 
 ---
-### Part Pseudonymized Native FHIR R4 Research Export (`60,524` Resources)
+### Pseudonymized Native FHIR R4 Research Export (`60,524` Resources)
 
 Exports the complete 479-stay Heart Failure cohort (`427` unique patients) as **FHIR Bulk Data NDJSON** (all **5 mandatory** + **3 optional** resource types) plus a 1-patient companion **`sample_patient_bundle.json`** (`63` linked resources covering all 8 types). Direct identifiers (`IDAT`: names, MRN, raw KVNR, PKV number, street/city, free text) are stripped; IDs are pseudonymized via **HMAC-SHA256** with patient-consistent **±30-day date-shifting** and coarsened birthdates/3-digit PLZ prefixes; the re-identification bridge is stored strictly outside the export folder (`outputs/private/`, gitignored).
 

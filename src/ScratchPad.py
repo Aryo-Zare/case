@@ -153,9 +153,45 @@ df
     
     # [14 rows x 4 columns]
 
-# %%'
+# %% ndjson 
+
+import json
+from itertools import islice
+from pathlib import Path
+
+FHIR_DIR = Path(r"C:\code\case\outputs\fhir")
+
+def peek_ndjson(filename: str, n: int = 2) -> list[dict]:
+    """Stream and pretty-print the first n FHIR resources from an .ndjson file."""
+    path = FHIR_DIR / filename
+    records = []
+    with path.open("r", encoding="utf-8") as fh:
+        for i, line in enumerate(islice(fh, n), start=1):
+            obj = json.loads(line)
+            records.append(obj)
+            print(f"\n--- {filename} | Line {i} ({obj['resourceType']}/{obj['id']}) ---")
+            print(json.dumps(obj, indent=2, ensure_ascii=False))
+    return records
+
+# %%% inspect
 
 
+# 1. Inspect the first 2 Patients and first Encounter
+pats = peek_ndjson("Patient.ndjson", n=2)
+encs = peek_ndjson("Encounter.ndjson", n=1)
+
+# 2. Stream Observation.ndjson until you find a specific record (e.g., censored >35,000 NT-proBNP)
+with (FHIR_DIR / "Observation.ndjson").open("r", encoding="utf-8") as fh:
+    for line in fh:
+        obj = json.loads(line)
+        if obj.get("valueQuantity", {}).get("comparator") == ">":
+            print("\n--- Censored >35,000 NT-proBNP Observation ---")
+            print(json.dumps(obj, indent=2, ensure_ascii=False))
+            break
+
+
+# output saved to :
+    # F:\OneDrive\MultiDimension\COMPUTER\PROGRAMMING\post-gres\case__Resources\FHIR_resources  |  test__.json
 
 # %%'
 
