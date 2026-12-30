@@ -1,2 +1,3 @@
 outputs/** linguist-generated=true
-sql/*.sql linguist-language=SQL
+*.sql linguist-detectable=true
+*.sql linguist-language=SQL
