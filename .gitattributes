@@ -1,1 +1,2 @@
 outputs/** linguist-generated=true
+sql/*.sql linguist-language=SQL
